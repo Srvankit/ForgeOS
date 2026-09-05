@@ -9,6 +9,8 @@ import type { ModuleKind } from '../components/feedback/ModulePlaceholder';
 
 import { ROUTES, PAGE_META } from '../constants/routes';
 
+import { DashboardPage } from '../features/dashboard/DashboardPage';
+
 function ModulePage({
   kind,
   route,
@@ -21,17 +23,6 @@ function ModulePage({
       <ModuleFeaturePage
         kind={kind}
         title={PAGE_META[route].title}
-      />
-    </ProtectedRoute>
-  );
-}
-
-function DashboardPage() {
-  return (
-    <ProtectedRoute>
-      <ModuleFeaturePage
-        kind="projects"
-        title="Dashboard"
       />
     </ProtectedRoute>
   );
