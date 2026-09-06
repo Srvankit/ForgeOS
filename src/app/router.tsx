@@ -11,6 +11,8 @@ import { ROUTES, PAGE_META } from '../constants/routes';
 
 import { DashboardPage } from '../features/dashboard/DashboardPage';
 
+import { AiWorkspacePage } from '../features/ai-workspace/AiWorkspacePage';
+
 function ModulePage({
   kind,
   route,
@@ -111,6 +113,11 @@ export const router = createBrowserRouter([
       {
         path: ROUTES.dashboard,
         element: <DashboardPage />,
+      },
+
+            {
+        path: ROUTES.ai,
+        element: <AiWorkspacePage />,
       },
 
       {
