@@ -2,106 +2,20 @@ import { createBrowserRouter, Navigate } from 'react-router-dom';
 
 import { AppLayout } from './layouts/AppLayout';
 import { AuthLayout } from './layouts/AuthLayout';
-import { ProtectedRoute } from './guards/ProtectedRoute';
 
-import { ModuleFeaturePage } from '../components/feedback/ModuleFeaturePage';
-import type { ModuleKind } from '../components/feedback/ModulePlaceholder';
+import { ROUTES,} from '../constants/routes';
+import { ModulePage } from '../features/shared/ModulePage';
 
-import { ROUTES, PAGE_META } from '../constants/routes';
-
-function ModulePage({
-  kind,
-  route,
-}: {
-  kind: ModuleKind;
-  route: keyof typeof PAGE_META;
-}) {
-  return (
-    <ProtectedRoute>
-      <ModuleFeaturePage
-        kind={kind}
-        title={PAGE_META[route].title}
-      />
-    </ProtectedRoute>
-  );
-}
-
-function DashboardPage() {
-  return (
-    <ProtectedRoute>
-      <ModuleFeaturePage
-        kind="projects"
-        title="Dashboard"
-      />
-    </ProtectedRoute>
-  );
-}
-
-function AuthPage() {
-  return (
-    <div className="auth-page">
-      <div className="auth-brand">
-        <img src="/FORGE_OS_FINAL_LOGO.png" alt="ForgeOS" />
-        <p>Forge better software.</p>
-      </div>
-
-      <div className="auth-card panel">
-        <div className="eyebrow">Welcome back</div>
-        <h1>Sign in to ForgeOS</h1>
-        <p>Continue to your engineering workspace.</p>
-
-        <button className="oauth-button">
-          Continue with Google
-        </button>
-
-        <button className="oauth-button">
-          Continue with GitHub
-        </button>
-
-        <div className="or-divider">
-          <span>or continue with email</span>
-        </div>
-
-        <label>
-          Email address
-          <input
-            type="email"
-            placeholder="you@company.com"
-          />
-        </label>
-
-        <label>
-          Password
-          <input
-            type="password"
-            placeholder="Enter your password"
-          />
-        </label>
-
-        <button className="primary-button full-button">
-          Sign in
-        </button>
-
-        <div className="auth-footer">
-          <span>Don't have an account?</span>
-          <button className="text-button">
-            Create one
-          </button>
-        </div>
-      </div>
-
-      <small className="auth-disclaimer">
-        ForgeOS preview · Authentication connects to your organization's
-        identity provider in production.
-      </small>
-    </div>
-  );
-}
+import { DashboardPage } from '../features/dashboard/DashboardPage';
+import { AiWorkspacePage } from '../features/ai-workspace/AiWorkspacePage';
+import { ApiStudioPage } from '../features/api-studio/ApiStudioPage';
+import { AuthPage } from '../features/auth/AuthPage';
+import { NotFoundPage } from '../components/feedback/NotFoundPage';
 
 export const router = createBrowserRouter([
   {
     path: ROUTES.home,
-    element: <Navigate to={ROUTES.dashboard} replace />,
+    element: <DashboardPage />,
   },
 
   {
@@ -123,6 +37,21 @@ export const router = createBrowserRouter([
       },
 
       {
+        path: ROUTES.dashboard,
+        element: <Navigate to={ROUTES.home} replace />,
+      },
+
+      {
+        path: ROUTES.ai,
+        element: <AiWorkspacePage />,
+      },
+
+      {
+        path: ROUTES.apiStudio,
+        element: <ApiStudioPage />,
+      },
+
+      {
         path: ROUTES.workspaces,
         element: (
           <ModulePage
@@ -134,6 +63,26 @@ export const router = createBrowserRouter([
 
       {
         path: ROUTES.projects,
+        element: (
+          <ModulePage
+            kind="projects"
+            route={ROUTES.projects}
+          />
+        ),
+      },
+
+      {
+        path: ROUTES.projectNew,
+        element: (
+          <ModulePage
+            kind="projects"
+            route={ROUTES.projects}
+          />
+        ),
+      },
+
+      {
+        path: ROUTES.projectDetail,
         element: (
           <ModulePage
             kind="projects"
@@ -241,11 +190,10 @@ export const router = createBrowserRouter([
           />
         ),
       },
+      {
+        path: '*',
+        element: <NotFoundPage />,
+      },
     ],
-  },
-
-  {
-    path: '*',
-    element: <Navigate to={ROUTES.dashboard} replace />,
   },
 ]);

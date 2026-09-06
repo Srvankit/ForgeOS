@@ -1,6 +1,5 @@
 import { AlertCircle, Bell, Menu, PanelLeftClose, PanelLeftOpen, Rocket, Search, Sparkles } from 'lucide-react';
 import { ChevronRight } from 'lucide-react';
-import { ROUTES } from '../../constants/routes';
 
 type TopbarProps = {
   collapsed: boolean;
