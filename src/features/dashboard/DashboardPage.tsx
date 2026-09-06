@@ -1,6 +1,5 @@
 import {
   Activity,
-  ArrowDownRight,
   ArrowUpRight,
   ArrowUpRight as ExternalLink,
   BriefcaseBusiness,
@@ -24,6 +23,7 @@ import { Link } from 'react-router-dom';
 import { PageHeader } from '../../components/layout/PageHeader';
 
 import { PanelTitle } from '../../components/ui/PanelTitle';
+import { Metric } from './components/Metric';
 
 const activity = [
   {
@@ -182,61 +182,6 @@ export function DashboardPage() {
     </div>
   </>
 );
-}
-
-function Metric({
-  label,
-  value,
-  suffix,
-  change,
-  positive,
-  icon: Icon,
-}: {
-  label: string;
-  value: string;
-  suffix: string;
-  change: string;
-  positive: boolean;
-  icon: typeof Rocket;
-}) {
-  return (
-    <div className="metric-card panel">
-      <div className="metric-top">
-        <span className="metric-icon">
-          <Icon size={16} />
-        </span>
-
-        <span className={`trend ${positive ? 'positive' : 'negative'}`}>
-          {positive ? (
-            <ArrowUpRight size={13} />
-          ) : (
-            <ArrowDownRight size={13} />
-          )}
-          {change}
-        </span>
-      </div>
-
-      <div className="metric-value">
-        {value}
-        <small>{suffix}</small>
-      </div>
-
-      <div className="metric-label">{label}</div>
-
-      <div className="sparkline">
-        <i />
-        <i />
-        <i />
-        <i />
-        <i />
-        <i />
-        <i />
-        <i />
-        <i />
-        <i />
-        </div>
-    </div>
-  );
 }
 
 function ActivityPanel() {

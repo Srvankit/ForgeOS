@@ -2,39 +2,20 @@ import { createBrowserRouter, Navigate } from 'react-router-dom';
 
 import { AppLayout } from './layouts/AppLayout';
 import { AuthLayout } from './layouts/AuthLayout';
-import { ProtectedRoute } from './guards/ProtectedRoute';
 
-import { ModuleFeaturePage } from '../components/feedback/ModuleFeaturePage';
-import type { ModuleKind } from '../components/feedback/ModulePlaceholder';
-
-import { ROUTES, PAGE_META } from '../constants/routes';
+import { ROUTES,} from '../constants/routes';
+import { ModulePage } from '../features/shared/ModulePage';
 
 import { DashboardPage } from '../features/dashboard/DashboardPage';
 import { AiWorkspacePage } from '../features/ai-workspace/AiWorkspacePage';
 import { ApiStudioPage } from '../features/api-studio/ApiStudioPage';
 import { AuthPage } from '../features/auth/AuthPage';
-
-function ModulePage({
-  kind,
-  route,
-}: {
-  kind: ModuleKind;
-  route: keyof typeof PAGE_META;
-}) {
-  return (
-    <ProtectedRoute>
-      <ModuleFeaturePage
-        kind={kind}
-        title={PAGE_META[route].title}
-      />
-    </ProtectedRoute>
-  );
-}
+import { NotFoundPage } from '../components/feedback/NotFoundPage';
 
 export const router = createBrowserRouter([
   {
     path: ROUTES.home,
-    element: <Navigate to={ROUTES.dashboard} replace />,
+    element: <DashboardPage />,
   },
 
   {
@@ -55,7 +36,12 @@ export const router = createBrowserRouter([
         element: <DashboardPage />,
       },
 
-            {
+      {
+        path: ROUTES.dashboard,
+        element: <Navigate to={ROUTES.home} replace />,
+      },
+
+      {
         path: ROUTES.ai,
         element: <AiWorkspacePage />,
       },
@@ -77,6 +63,26 @@ export const router = createBrowserRouter([
 
       {
         path: ROUTES.projects,
+        element: (
+          <ModulePage
+            kind="projects"
+            route={ROUTES.projects}
+          />
+        ),
+      },
+
+      {
+        path: ROUTES.projectNew,
+        element: (
+          <ModulePage
+            kind="projects"
+            route={ROUTES.projects}
+          />
+        ),
+      },
+
+      {
+        path: ROUTES.projectDetail,
         element: (
           <ModulePage
             kind="projects"
@@ -184,11 +190,10 @@ export const router = createBrowserRouter([
           />
         ),
       },
+      {
+        path: '*',
+        element: <NotFoundPage />,
+      },
     ],
-  },
-
-  {
-    path: '*',
-    element: <Navigate to={ROUTES.dashboard} replace />,
   },
 ]);
