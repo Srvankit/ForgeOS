@@ -3,7 +3,7 @@ import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { AppLayout } from './layouts/AppLayout';
 import { AuthLayout } from './layouts/AuthLayout';
 
-import { ROUTES,} from '../constants/routes';
+import { ROUTES } from '../constants/routes';
 import { ModulePage } from '../features/shared/ModulePage';
 
 import { DashboardPage } from '../features/dashboard/DashboardPage';
@@ -13,11 +13,6 @@ import { AuthPage } from '../features/auth/AuthPage';
 import { NotFoundPage } from '../components/feedback/NotFoundPage';
 
 export const router = createBrowserRouter([
-  {
-    path: ROUTES.home,
-    element: <DashboardPage />,
-  },
-
   {
     element: <AuthLayout />,
     children: [
@@ -32,7 +27,7 @@ export const router = createBrowserRouter([
     element: <AppLayout />,
     children: [
       {
-        path: ROUTES.dashboard,
+        index: true,
         element: <DashboardPage />,
       },
 
@@ -190,6 +185,7 @@ export const router = createBrowserRouter([
           />
         ),
       },
+
       {
         path: '*',
         element: <NotFoundPage />,

@@ -25,68 +25,65 @@ import { PageHeader } from '../../components/layout/PageHeader';
 import { PanelTitle } from '../../components/ui/PanelTitle';
 import { Metric } from './components/Metric';
 
-const activity = [
-  {
-    title: 'Payment service refactor merged',
-    repo: 'forge-payments',
-    branch: 'main',
-    time: '12 min ago',
-    color: 'blue',
-  },
-  {
-    title: 'API latency alert resolved',
-    repo: 'edge-gateway',
-    branch: 'production',
-    time: '38 min ago',
-    color: 'green',
-  },
-  {
-    title: 'Design system docs updated',
-    repo: 'forge-web',
-    branch: 'feat/design-tokens',
-    time: '2 hr ago',
-    color: 'amber',
-  },
-  {
-    title: 'Database index migration opened',
-    repo: 'forge-data',
-    branch: 'migration/indexes',
-    time: '4 hr ago',
-    color: 'slate',
-  },
-];
+import { useDashboard } from './hooks/useDashboard';
 
-const projects = [
-  {
-    name: 'Forge Web',
-    slug: 'forge-web',
-    description: 'Customer-facing workspace and docs',
-    repos: 4,
-    health: 'Healthy',
-    tone: 'green',
-    progress: 82,
-  },
-  {
-    name: 'Edge Gateway',
-    slug: 'edge-gateway',
-    description: 'High-throughput API gateway services',
-    repos: 3,
-    health: 'Healthy',
-    tone: 'green',
-    progress: 64,
-  },
-  {
-    name: 'Forge Data',
-    slug: 'forge-data',
-    description: 'Data platform and event processing',
-    repos: 7,
-    health: 'Attention',
-    tone: 'amber',
-    progress: 46,
-  },
-];
+import type { DashboardResponse } from '../../services/api/types';
 
 export function DashboardPage() {
+  const { data, isLoading, isError } = useDashboard();
+
+  if (isLoading) {
+    return (
+      <>
+        <PageHeader
+          title="Dashboard"
+          description="Your engineering command center for the Velorix product team."
+        />
+
+        <div className="dashboard-grid">
+          <div className="welcome-banner panel">
+            <div>
+              <span className="banner-kicker">
+                <Sparkles size={14} />
+                Loading workspace
+              </span>
+
+              <h2>Build with momentum.</h2>
+
+              <p>Loading your engineering workspace...</p>
+            </div>
+          </div>
+        </div>
+      </>
+    );
+  }
+
+  if (isError || !data) {
+    return (
+      <>
+        <PageHeader
+          title="Dashboard"
+          description="Your engineering command center for the Velorix product team."
+        />
+
+        <div className="dashboard-grid">
+          <div className="welcome-banner panel">
+            <div>
+              <span className="banner-kicker">
+                <ShieldCheck size={14} />
+                Dashboard unavailable
+              </span>
+
+              <h2>We couldn't load your workspace.</h2>
+
+              <p>Please try again in a moment.</p>
+            </div>
+          </div>
+        </div>
+      </>
+    );
+  }
+
   return (
     <>
       <PageHeader
@@ -132,46 +129,46 @@ export function DashboardPage() {
       </div>
 
       <div className="metric-grid">
-        <Metric
-          label="Deployment frequency"
-          value="24.8"
-          suffix="/ wk"
-          change="18.2%"
-          positive
-          icon={Rocket}
-        />
+  <Metric
+    label="Deployment frequency"
+    value={String(data.metrics.deploymentFrequency.value)}
+    suffix="/ wk"
+    change={`${data.metrics.deploymentFrequency.changePercent}%`}
+    positive={data.metrics.deploymentFrequency.trend === 'positive'}
+    icon={Rocket}
+  />
 
-        <Metric
-          label="Cycle time"
-          value="3.2"
-          suffix=" days"
-          change="8.4%"
-          positive
-          icon={Clock3}
-        />
+  <Metric
+    label="Cycle time"
+    value={String(data.metrics.cycleTime.value)}
+    suffix=" days"
+    change={`${data.metrics.cycleTime.changePercent}%`}
+    positive={data.metrics.cycleTime.trend === 'positive'}
+    icon={Clock3}
+  />
 
-        <Metric
-          label="Open tasks"
-          value="38"
-          suffix=""
-          change="4.1%"
-          positive={false}
-          icon={ListChecks}
-        />
+  <Metric
+    label="Open tasks"
+    value={String(data.metrics.openTasks.value)}
+    suffix=""
+    change={`${data.metrics.openTasks.changePercent}%`}
+    positive={data.metrics.openTasks.trend === 'positive'}
+    icon={ListChecks}
+  />
 
-        <Metric
-          label="AI utilization"
-          value="68"
-          suffix="%"
-          change="12.6%"
-          positive
-          icon={Sparkles}
-        />
-      </div>
+  <Metric
+    label="AI utilization"
+    value={String(data.metrics.aiUtilization.value)}
+    suffix="%"
+    change={`${data.metrics.aiUtilization.changePercent}%`}
+    positive={data.metrics.aiUtilization.trend === 'positive'}
+    icon={Sparkles}
+  />
+</div>
 
       <div className="two-col">
-        <ActivityPanel />
-        <ProjectPanel />
+        <ActivityPanel activity={data.recentActivity} />
+       <ProjectPanel projects={data.projects} />
       </div>
 
             <div className="three-col">
@@ -184,7 +181,28 @@ export function DashboardPage() {
 );
 }
 
-function ActivityPanel() {
+function formatRelativeTime(timestamp: string) {
+  const elapsedMs = Date.now() - new Date(timestamp).getTime();
+  const elapsedMinutes = Math.max(0, Math.floor(elapsedMs / 60_000));
+
+  if (elapsedMinutes < 60) {
+    return `${Math.max(1, elapsedMinutes)} min ago`;
+  }
+
+  const elapsedHours = Math.floor(elapsedMinutes / 60);
+
+  if (elapsedHours < 24) {
+    return `${elapsedHours} hr ago`;
+  }
+
+  return `${Math.floor(elapsedHours / 24)} d ago`;
+}
+
+function ActivityPanel({
+  activity,
+}: {
+  activity: DashboardResponse['recentActivity'];
+}) {
   return (
     <section className="panel activity-panel">
       <PanelTitle icon={Activity} title="Recent activity" action="View all" />
@@ -192,7 +210,11 @@ function ActivityPanel() {
       <div className="activity-list">
         {activity.map((item) => (
           <div className="activity-row" key={item.title}>
-            <span className={`activity-mark ${item.color}`}>
+            <span
+                className={`activity-mark ${
+                  item.status === 'warning' ? 'amber' : 'green'
+                }`}
+              >
               <Check size={13} />
             </span>
 
@@ -200,14 +222,14 @@ function ActivityPanel() {
               <strong>{item.title}</strong>
 
               <span>
-                <span className="mono">{item.repo}</span>
+                <span className="mono">{item.repository}</span>
                 <span className="dot-separator">·</span>
                 <GitBranch size={12} />
                 {item.branch}
               </span>
             </div>
 
-            <time>{item.time}</time>
+            <time>{formatRelativeTime(item.occurredAt)}</time>
           </div>
         ))}
       </div>
@@ -215,7 +237,11 @@ function ActivityPanel() {
   );
 }
 
-function ProjectPanel() {
+function ProjectPanel({
+  projects,
+}: {
+  projects: DashboardResponse['projects'];
+}) {
   return (
     <section className="panel project-panel">
       <PanelTitle
@@ -241,8 +267,16 @@ function ProjectPanel() {
             </span>
 
             <span className="project-health">
-              <span className={`health-dot ${project.tone}`} />
-              {project.health}
+              <span className={`health-dot ${project.health === 'attention'
+  ? 'amber'
+  : project.health === 'critical'
+    ? 'red'
+    : 'green'}`} />
+              {project.health === 'healthy'
+  ? 'Healthy'
+  : project.health === 'attention'
+    ? 'Attention'
+    : 'Critical'}
             </span>
 
             <ChevronRight size={15} className="muted-icon" />
