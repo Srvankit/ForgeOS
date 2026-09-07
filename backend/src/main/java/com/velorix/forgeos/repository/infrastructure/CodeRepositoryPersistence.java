@@ -1,0 +1,16 @@
+package com.velorix.forgeos.repository.infrastructure;
+
+import com.velorix.forgeos.repository.domain.CodeRepository;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+public interface CodeRepositoryPersistence extends JpaRepository<CodeRepository, UUID> {
+    List<CodeRepository> findByProjectId(UUID projectId);
+
+    long countByProjectId(UUID projectId);
+
+    Optional<CodeRepository> findByIdAndWorkspaceId(UUID id, UUID workspaceId);
+}

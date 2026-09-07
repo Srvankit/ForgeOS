@@ -1,0 +1,25 @@
+spring:
+  flyway:
+    enabled: true
+  jpa:
+    hibernate:
+      ddl-auto: validate
+  autoconfigure:
+    exclude: []
+
+forgeos:
+  security:
+    jwt:
+      secret: test-only-jwt-secret-key-32bytes!!
+    cors:
+      allowed-origins: http://localhost:5173
+  redis:
+    enabled: true
+  rate-limit:
+    enabled: false
+  local:
+    bootstrap:
+      enabled: false
+    seed-demo-data: false
+  dashboard:
+    fixture-source: isolated

@@ -1,0 +1,21 @@
+spring:
+  datasource:
+    url: ${FORGEOS_DB_URL:jdbc:postgresql://localhost:5432/forgeos}
+    username: ${FORGEOS_DB_USERNAME:forgeos}
+    password: ${FORGEOS_DB_PASSWORD:change-me}
+  data:
+    redis:
+      host: ${FORGEOS_REDIS_HOST:localhost}
+      port: ${FORGEOS_REDIS_PORT:6379}
+      password: ${FORGEOS_REDIS_PASSWORD:}
+
+forgeos:
+  security:
+    jwt:
+      # Local-only fallback for developer convenience. Override with FORGEOS_JWT_SECRET.
+      secret: ${FORGEOS_JWT_SECRET:local-dev-only-change-me-32bytes!!}
+    cors:
+      allowed-origins: ${FORGEOS_CORS_ORIGINS:http://localhost:5173}
+  local:
+    bootstrap:
+      enabled: true

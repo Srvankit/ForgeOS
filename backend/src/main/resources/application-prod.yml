@@ -1,0 +1,32 @@
+spring:
+  datasource:
+    url: ${FORGEOS_DB_URL}
+    username: ${FORGEOS_DB_USERNAME}
+    password: ${FORGEOS_DB_PASSWORD}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+  data:
+    redis:
+      host: ${FORGEOS_REDIS_HOST}
+      port: ${FORGEOS_REDIS_PORT:6379}
+      password: ${FORGEOS_REDIS_PASSWORD:}
+      ssl:
+        enabled: ${FORGEOS_REDIS_SSL:false}
+
+forgeos:
+  security:
+    jwt:
+      secret: ${FORGEOS_JWT_SECRET}
+    cors:
+      allowed-origins: ${FORGEOS_CORS_ORIGINS}
+  local:
+    bootstrap:
+      enabled: false
+    seed-demo-data: false
+
+management:
+  endpoint:
+    health:
+      show-details: never
+      show-components: never
