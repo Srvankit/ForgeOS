@@ -21,4 +21,16 @@ public class GitHubOAuthAuthorizationClient implements OAuthAuthorizationClient 
     public boolean isConfigured() {
         return properties.getOauth().getGithub().isConfigured();
     }
+
+    @Override
+    public String buildAuthorizationUrl(String state) {
+        // TODO Auto-generated method stub
+        throw new UnsupportedOperationException("Unimplemented method 'buildAuthorizationUrl'");
+    }
+
+    @Override
+    public OAuthUserProfile exchangeCodeForUser(String code) {
+        // TODO Auto-generated method stub
+        throw new UnsupportedOperationException("Unimplemented method 'exchangeCodeForUser'");
+    }
 }

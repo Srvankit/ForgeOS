@@ -1,10 +1,18 @@
 package com.velorix.forgeos.identity.application.oauth;
 
-/**
- * Boundary for future Google and GitHub OAuth. Not a live identity flow in this phase.
- */
+import java.util.Map;
+
 public interface OAuthAuthorizationClient {
+
     String providerId();
 
     boolean isConfigured();
+
+    String buildAuthorizationUrl(String state);
+
+    OAuthUserProfile exchangeCodeForUser(String code);
+
+    default Map<String, String> additionalAuthorizationParameters() {
+        return Map.of();
+    }
 }

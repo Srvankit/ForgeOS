@@ -26,22 +26,25 @@ public class AuthenticationService {
     private final RefreshTokenService refreshTokenService;
     private final WorkspaceProvisioningService workspaceProvisioningService;
     private final DomainEventPublisher domainEventPublisher;
+    private final TokenIssuanceService tokenIssuanceService;    
 
     public AuthenticationService(
-            UserAccountRepository users,
-            PasswordEncoder passwordEncoder,
-            JwtService jwtService,
-            RefreshTokenService refreshTokenService,
-            WorkspaceProvisioningService workspaceProvisioningService,
-            DomainEventPublisher domainEventPublisher
-    ) {
-        this.users = users;
-        this.passwordEncoder = passwordEncoder;
-        this.jwtService = jwtService;
-        this.refreshTokenService = refreshTokenService;
-        this.workspaceProvisioningService = workspaceProvisioningService;
-        this.domainEventPublisher = domainEventPublisher;
-    }
+        UserAccountRepository users,
+        PasswordEncoder passwordEncoder,
+        JwtService jwtService,
+        RefreshTokenService refreshTokenService,
+        WorkspaceProvisioningService workspaceProvisioningService,
+        DomainEventPublisher domainEventPublisher,
+        TokenIssuanceService tokenIssuanceService
+) {
+    this.users = users;
+    this.passwordEncoder = passwordEncoder;
+    this.jwtService = jwtService;
+    this.refreshTokenService = refreshTokenService;
+    this.workspaceProvisioningService = workspaceProvisioningService;
+    this.domainEventPublisher = domainEventPublisher;
+    this.tokenIssuanceService = tokenIssuanceService;
+}
 
     @Transactional
     public AuthResponse register(RegisterRequest request) {
@@ -55,7 +58,7 @@ public class AuthenticationService {
         ));
         workspaceProvisioningService.provisionPersonalWorkspace(user.getId(), user.getDisplayName());
         domainEventPublisher.publish(new UserRegisteredEvent(user.getId(), user.getEmail(), Instant.now()));
-        return issue(user);
+        return tokenIssuanceService.issue(user);
     }
 
     @Transactional
@@ -66,7 +69,7 @@ public class AuthenticationService {
         if (user.getPasswordHash() == null || !passwordEncoder.matches(request.password(), user.getPasswordHash())) {
             throw new AuthenticationFailedException("Invalid email or password.");
         }
-        return issue(user);
+        return tokenIssuanceService.issue(user);
     }
 
     @Transactional
@@ -88,17 +91,5 @@ public class AuthenticationService {
     @Transactional
     public void logout(String refreshToken) {
         refreshTokenService.revoke(refreshToken);
-    }
-
-    private AuthResponse issue(UserAccount user) {
-        String access = jwtService.createAccessToken(user.getId(), user.getEmail());
-        RefreshTokenService.IssuedRefreshToken refresh = refreshTokenService.issue(user.getId());
-        return new AuthResponse(
-                access,
-                refresh.rawToken(),
-                "Bearer",
-                jwtService.accessTokenExpiresInSeconds(),
-                new AuthResponse.UserSummary(user.getId(), user.getEmail(), user.getDisplayName())
-        );
     }
 }
