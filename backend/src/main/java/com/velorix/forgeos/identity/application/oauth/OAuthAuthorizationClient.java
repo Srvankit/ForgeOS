@@ -1,5 +1,6 @@
 package com.velorix.forgeos.identity.application.oauth;
 
+import java.net.URI;
 import java.util.Map;
 
 public interface OAuthAuthorizationClient {

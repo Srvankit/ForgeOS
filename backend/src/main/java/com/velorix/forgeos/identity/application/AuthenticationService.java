@@ -4,6 +4,7 @@ import com.velorix.forgeos.identity.api.AuthResponse;
 import com.velorix.forgeos.identity.api.LoginRequest;
 import com.velorix.forgeos.identity.api.RefreshRequest;
 import com.velorix.forgeos.identity.api.RegisterRequest;
+import com.velorix.forgeos.identity.application.oauth.OAuthLoginTicketService;
 import com.velorix.forgeos.identity.domain.UserAccount;
 import com.velorix.forgeos.identity.infrastructure.UserAccountRepository;
 import com.velorix.forgeos.shared.events.DomainEventPublisher;
@@ -14,6 +15,9 @@ import com.velorix.forgeos.workspace.application.WorkspaceProvisioningService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.velorix.forgeos.identity.domain.UserAccount;
+import java.util.UUID;
+import com.velorix.forgeos.identity.application.oauth.OAuthLoginTicketService;
 
 import java.time.Instant;
 
@@ -26,7 +30,8 @@ public class AuthenticationService {
     private final RefreshTokenService refreshTokenService;
     private final WorkspaceProvisioningService workspaceProvisioningService;
     private final DomainEventPublisher domainEventPublisher;
-    private final TokenIssuanceService tokenIssuanceService;    
+    private final TokenIssuanceService tokenIssuanceService; 
+    private final OAuthLoginTicketService oauthLoginTicketService;   
 
     public AuthenticationService(
         UserAccountRepository users,
@@ -35,7 +40,8 @@ public class AuthenticationService {
         RefreshTokenService refreshTokenService,
         WorkspaceProvisioningService workspaceProvisioningService,
         DomainEventPublisher domainEventPublisher,
-        TokenIssuanceService tokenIssuanceService
+        TokenIssuanceService tokenIssuanceService,
+        OAuthLoginTicketService oauthLoginTicketService
 ) {
     this.users = users;
     this.passwordEncoder = passwordEncoder;
@@ -44,6 +50,7 @@ public class AuthenticationService {
     this.workspaceProvisioningService = workspaceProvisioningService;
     this.domainEventPublisher = domainEventPublisher;
     this.tokenIssuanceService = tokenIssuanceService;
+    this.oauthLoginTicketService = oauthLoginTicketService;
 }
 
     @Transactional
@@ -87,6 +94,20 @@ public class AuthenticationService {
                 new AuthResponse.UserSummary(user.getId(), user.getEmail(), user.getDisplayName())
         );
     }
+
+    public AuthResponse exchangeOAuthTicket(String ticket) {
+    UUID userId = oauthLoginTicketService.consume(ticket);
+
+    UserAccount user = users.findById(userId)
+            .filter(UserAccount::isActive)
+            .orElseThrow(() ->
+                    new AuthenticationFailedException(
+                            "OAuth authentication is invalid."
+                    )
+            );
+
+    return tokenIssuanceService.issue(user);
+}
 
     @Transactional
     public void logout(String refreshToken) {

@@ -46,6 +46,15 @@ public class AuthController {
         return authenticationService.refresh(request);
     }
 
+    @PostMapping("/oauth/exchange")
+    @SecurityRequirements
+    @Operation(summary = "Exchange a completed OAuth login ticket for ForgeOS tokens")
+    public AuthResponse exchangeOAuthTicket(
+            @Valid @RequestBody OAuthExchangeRequest request
+    ) {
+        return authenticationService.exchangeOAuthTicket(request.ticket());
+    }
+
     @PostMapping("/logout")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(summary = "Revoke a refresh token")
