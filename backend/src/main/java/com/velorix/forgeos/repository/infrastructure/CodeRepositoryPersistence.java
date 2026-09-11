@@ -10,6 +10,8 @@ import java.util.UUID;
 public interface CodeRepositoryPersistence extends JpaRepository<CodeRepository, UUID> {
     List<CodeRepository> findByProjectId(UUID projectId);
 
+    List<CodeRepository> findByWorkspaceId(UUID workspaceId);
+
     long countByProjectId(UUID projectId);
 
     Optional<CodeRepository> findByIdAndWorkspaceId(UUID id, UUID workspaceId);

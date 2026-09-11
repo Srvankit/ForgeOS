@@ -1,4 +1,17 @@
-import type { DashboardResponse } from './types';
+import type {
+  DashboardResponse,
+  WorkspaceItem,
+  DashboardProject,
+  RepositoryItem,
+  DocArticle,
+  AnalyticsSummary,
+  AgentTask,
+  DeploymentRecord,
+  SystemTelemetry,
+  IntegrationItem,
+  BillingDetails,
+  AdminSummary,
+} from './types';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '/api/v1';
 
@@ -93,5 +106,77 @@ export const apiClient = {
 export const dashboardApi = {
   getDashboard(): Promise<DashboardResponse> {
     return apiClient.get<DashboardResponse>('/dashboard');
+  },
+};
+
+export const workspaceApi = {
+  listWorkspaces(): Promise<WorkspaceItem[]> {
+    return apiClient.get<WorkspaceItem[]>('/workspaces');
+  },
+  createWorkspace(name: string): Promise<WorkspaceItem> {
+    return apiClient.post<WorkspaceItem>('/workspaces', { name });
+  },
+};
+
+export const projectApi = {
+  listProjects(workspaceId: string): Promise<DashboardProject[]> {
+    return apiClient.get<DashboardProject[]>(`/projects?workspaceId=${workspaceId}`);
+  },
+  createProject(workspaceId: string, name: string, slug: string, description: string): Promise<DashboardProject> {
+    return apiClient.post<DashboardProject>('/projects', { workspaceId, name, slug, description });
+  },
+};
+
+export const repositoryApi = {
+  listRepositories(workspaceId: string): Promise<RepositoryItem[]> {
+    return apiClient.get<RepositoryItem[]>(`/repositories?workspaceId=${workspaceId}`);
+  },
+};
+
+export const documentationApi = {
+  getDocs(workspaceId: string): Promise<DocArticle[]> {
+    return apiClient.get<DocArticle[]>(`/documentation?workspaceId=${workspaceId}`);
+  },
+};
+
+export const analyticsApi = {
+  getAnalytics(workspaceId: string): Promise<AnalyticsSummary> {
+    return apiClient.get<AnalyticsSummary>(`/analytics?workspaceId=${workspaceId}`);
+  },
+};
+
+export const taskApi = {
+  listTasks(workspaceId: string): Promise<AgentTask[]> {
+    return apiClient.get<AgentTask[]>(`/tasks?workspaceId=${workspaceId}`);
+  },
+};
+
+export const deploymentApi = {
+  getDeployments(workspaceId: string): Promise<DeploymentRecord[]> {
+    return apiClient.get<DeploymentRecord[]>(`/deployments?workspaceId=${workspaceId}`);
+  },
+};
+
+export const monitoringApi = {
+  getMonitoring(workspaceId: string): Promise<SystemTelemetry> {
+    return apiClient.get<SystemTelemetry>(`/monitoring?workspaceId=${workspaceId}`);
+  },
+};
+
+export const integrationApi = {
+  listIntegrations(workspaceId: string): Promise<IntegrationItem[]> {
+    return apiClient.get<IntegrationItem[]>(`/integrations?workspaceId=${workspaceId}`);
+  },
+};
+
+export const billingApi = {
+  getBilling(workspaceId: string): Promise<BillingDetails> {
+    return apiClient.get<BillingDetails>(`/billing?workspaceId=${workspaceId}`);
+  },
+};
+
+export const adminApi = {
+  getAdmin(workspaceId: string): Promise<AdminSummary> {
+    return apiClient.get<AdminSummary>(`/administration?workspaceId=${workspaceId}`);
   },
 };

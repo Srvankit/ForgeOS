@@ -2,14 +2,27 @@ import { createBrowserRouter, Navigate } from 'react-router-dom';
 
 import { AppLayout } from './layouts/AppLayout';
 import { AuthLayout } from './layouts/AuthLayout';
+import { ProtectedRoute } from './guards/ProtectedRoute';
 
 import { ROUTES } from '../constants/routes';
-import { ModulePage } from '../features/shared/ModulePage';
 
 import { DashboardPage } from '../features/dashboard/DashboardPage';
 import { AiWorkspacePage } from '../features/ai-workspace/AiWorkspacePage';
 import { ApiStudioPage } from '../features/api-studio/ApiStudioPage';
 import { AuthPage } from '../features/auth/AuthPage';
+import { WorkspacesPage } from '../features/workspaces/WorkspacesPage';
+import { ProjectsPage } from '../features/projects/ProjectsPage';
+import { ProjectDetailPage } from '../features/projects/ProjectDetailPage';
+import { RepositoriesPage } from '../features/repositories/RepositoriesPage';
+import { DocumentationPage } from '../features/documentation/DocumentationPage';
+import { AnalyticsPage } from '../features/analytics/AnalyticsPage';
+import { TasksPage } from '../features/tasks/TasksPage';
+import { DeploymentsPage } from '../features/deployments/DeploymentsPage';
+import { MonitoringPage } from '../features/monitoring/MonitoringPage';
+import { IntegrationsPage } from '../features/integrations/IntegrationsPage';
+import { BillingPage } from '../features/billing/BillingPage';
+import { AdministrationPage } from '../features/administration/AdministrationPage';
+import { SettingsPage } from '../features/settings/SettingsPage';
 import { NotFoundPage } from '../components/feedback/NotFoundPage';
 
 export const router = createBrowserRouter([
@@ -28,7 +41,11 @@ export const router = createBrowserRouter([
     children: [
       {
         index: true,
-        element: <DashboardPage />,
+        element: (
+          <ProtectedRoute>
+            <DashboardPage />
+          </ProtectedRoute>
+        ),
       },
 
       {
@@ -38,151 +55,145 @@ export const router = createBrowserRouter([
 
       {
         path: ROUTES.ai,
-        element: <AiWorkspacePage />,
+        element: (
+          <ProtectedRoute>
+            <AiWorkspacePage />
+          </ProtectedRoute>
+        ),
       },
 
       {
         path: ROUTES.apiStudio,
-        element: <ApiStudioPage />,
+        element: (
+          <ProtectedRoute>
+            <ApiStudioPage />
+          </ProtectedRoute>
+        ),
       },
 
       {
         path: ROUTES.workspaces,
         element: (
-          <ModulePage
-            kind="workspaces"
-            route={ROUTES.workspaces}
-          />
+          <ProtectedRoute>
+            <WorkspacesPage />
+          </ProtectedRoute>
         ),
       },
 
       {
         path: ROUTES.projects,
         element: (
-          <ModulePage
-            kind="projects"
-            route={ROUTES.projects}
-          />
+          <ProtectedRoute>
+            <ProjectsPage />
+          </ProtectedRoute>
         ),
       },
 
       {
         path: ROUTES.projectNew,
         element: (
-          <ModulePage
-            kind="projects"
-            route={ROUTES.projects}
-          />
+          <ProtectedRoute>
+            <ProjectsPage />
+          </ProtectedRoute>
         ),
       },
 
       {
         path: ROUTES.projectDetail,
         element: (
-          <ModulePage
-            kind="projects"
-            route={ROUTES.projects}
-          />
+          <ProtectedRoute>
+            <ProjectDetailPage />
+          </ProtectedRoute>
         ),
       },
 
       {
         path: ROUTES.repositories,
         element: (
-          <ModulePage
-            kind="repositories"
-            route={ROUTES.repositories}
-          />
+          <ProtectedRoute>
+            <RepositoriesPage />
+          </ProtectedRoute>
         ),
       },
 
       {
         path: ROUTES.documentation,
         element: (
-          <ModulePage
-            kind="documentation"
-            route={ROUTES.documentation}
-          />
+          <ProtectedRoute>
+            <DocumentationPage />
+          </ProtectedRoute>
         ),
       },
 
       {
         path: ROUTES.analytics,
         element: (
-          <ModulePage
-            kind="analytics"
-            route={ROUTES.analytics}
-          />
+          <ProtectedRoute>
+            <AnalyticsPage />
+          </ProtectedRoute>
         ),
       },
 
       {
         path: ROUTES.tasks,
         element: (
-          <ModulePage
-            kind="tasks"
-            route={ROUTES.tasks}
-          />
+          <ProtectedRoute>
+            <TasksPage />
+          </ProtectedRoute>
         ),
       },
 
       {
         path: ROUTES.deployments,
         element: (
-          <ModulePage
-            kind="deployments"
-            route={ROUTES.deployments}
-          />
+          <ProtectedRoute>
+            <DeploymentsPage />
+          </ProtectedRoute>
         ),
       },
 
       {
         path: ROUTES.monitoring,
         element: (
-          <ModulePage
-            kind="monitoring"
-            route={ROUTES.monitoring}
-          />
+          <ProtectedRoute>
+            <MonitoringPage />
+          </ProtectedRoute>
         ),
       },
 
       {
         path: ROUTES.integrations,
         element: (
-          <ModulePage
-            kind="integrations"
-            route={ROUTES.integrations}
-          />
+          <ProtectedRoute>
+            <IntegrationsPage />
+          </ProtectedRoute>
         ),
       },
 
       {
         path: ROUTES.billing,
         element: (
-          <ModulePage
-            kind="billing"
-            route={ROUTES.billing}
-          />
+          <ProtectedRoute>
+            <BillingPage />
+          </ProtectedRoute>
         ),
       },
 
       {
         path: ROUTES.administration,
         element: (
-          <ModulePage
-            kind="administration"
-            route={ROUTES.administration}
-          />
+          <ProtectedRoute>
+            <AdministrationPage />
+          </ProtectedRoute>
         ),
       },
 
       {
         path: ROUTES.settings,
         element: (
-          <ModulePage
-            kind="settings"
-            route={ROUTES.settings}
-          />
+          <ProtectedRoute>
+            <SettingsPage />
+          </ProtectedRoute>
         ),
       },
 

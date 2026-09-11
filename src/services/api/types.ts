@@ -20,6 +20,7 @@ export interface DashboardActivity {
 export type ProjectHealth = 'healthy' | 'attention' | 'critical';
 
 export interface DashboardProject {
+  id?: string;
   name: string;
   slug: string;
   description: string;
@@ -61,4 +62,127 @@ export interface DashboardResponse {
   projects: DashboardProject[];
   systemHealth: DashboardSystemHealth;
   aiSummary: DashboardAiSummary;
+}
+
+export interface WorkspaceItem {
+  id: string;
+  name: string;
+  slug: string;
+  ownerId: string;
+  status: string;
+  createdAt: string;
+}
+
+export interface RepositoryItem {
+  id: string;
+  workspaceId: string;
+  projectId: string;
+  name: string;
+  url: string;
+  defaultBranch: string;
+  providerType: 'GITHUB' | 'GITLAB' | 'BITBUCKET';
+  providerIdentifier: string;
+  stars?: number;
+  forks?: number;
+  lastCommitMessage?: string;
+}
+
+export interface DocArticle {
+  id: string;
+  title: string;
+  category: string;
+  snippet: string;
+  content: string;
+  updatedAt: string;
+  author: string;
+}
+
+export interface DoraMetrics {
+  deploymentFrequency: string;
+  leadTimeForChanges: string;
+  meanTimeToRecovery: string;
+  changeFailureRate: string;
+}
+
+export interface AnalyticsSummary {
+  dora: DoraMetrics;
+  commitTrends: { day: string; commits: number; prs: number }[];
+  aiProductivityImpact: { feature: string; timeSavedHours: number }[];
+}
+
+export interface AgentTask {
+  id: string;
+  title: string;
+  status: 'COMPLETED' | 'IN_PROGRESS' | 'QUEUED' | 'FAILED';
+  agent: string;
+  progress: number;
+  startTime: string;
+  logs: string;
+}
+
+export interface DeploymentRecord {
+  id: string;
+  projectName: string;
+  environment: 'Production' | 'Staging' | 'Preview';
+  commitHash: string;
+  status: 'SUCCESS' | 'BUILDING' | 'FAILED';
+  duration: string;
+  deployedAt: string;
+}
+
+export interface SystemTelemetry {
+  cpuUsagePercent: number;
+  memoryUsagePercent: number;
+  p99LatencyMs: number;
+  requestsPerSecond: number;
+  recentErrors: { id: string; service: string; message: string; count: number; severity: string }[];
+}
+
+export interface IntegrationItem {
+  id: string;
+  name: string;
+  category: string;
+  status: 'CONNECTED' | 'DISCONNECTED';
+  account: string;
+  lastSync?: string;
+}
+
+export interface Invoice {
+  id: string;
+  amount: string;
+  status: 'PAID' | 'PENDING';
+  date: string;
+}
+
+export interface BillingDetails {
+  currentPlan: string;
+  seatsUsed: number;
+  seatsTotal: number;
+  aiTokensUsed: number;
+  aiTokensLimit: number;
+  buildMinutesUsed: number;
+  buildMinutesLimit: number;
+  invoiceHistory: Invoice[];
+}
+
+export interface AuditLog {
+  id: string;
+  actorEmail: string;
+  action: string;
+  resource: string;
+  timestamp: string;
+  ipAddress: string;
+}
+
+export interface WorkspaceMember {
+  userId: string;
+  email: string;
+  name: string;
+  role: 'OWNER' | 'ADMIN' | 'MEMBER';
+  joinedAt: string;
+}
+
+export interface AdminSummary {
+  members: WorkspaceMember[];
+  auditLogs: AuditLog[];
 }
