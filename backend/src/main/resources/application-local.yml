@@ -1,8 +1,18 @@
 spring:
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.redis.RedisReactiveAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.redis.RedisRepositoriesAutoConfiguration
   datasource:
-    url: ${FORGEOS_DB_URL:jdbc:postgresql://localhost:5432/forgeos}
-    username: ${FORGEOS_DB_USERNAME:forgeos}
-    password: ${FORGEOS_DB_PASSWORD:change-me}
+    url: ${FORGEOS_DB_URL:jdbc:h2:mem:forgeos;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1}
+    username: ${FORGEOS_DB_USERNAME:sa}
+    password: ${FORGEOS_DB_PASSWORD:}
+  flyway:
+    enabled: ${FORGEOS_FLYWAY_ENABLED:false}
+  jpa:
+    hibernate:
+      ddl-auto: update
   data:
     redis:
       host: ${FORGEOS_REDIS_HOST:localhost}
@@ -10,6 +20,10 @@ spring:
       password: ${FORGEOS_REDIS_PASSWORD:}
 
 forgeos:
+  redis:
+    enabled: ${FORGEOS_REDIS_ENABLED:false}
+  rate-limit:
+    enabled: false
   security:
     jwt:
       # Local-only fallback for developer convenience. Override with FORGEOS_JWT_SECRET.
@@ -19,3 +33,8 @@ forgeos:
   local:
     bootstrap:
       enabled: true
+
+management:
+  health:
+    redis:
+      enabled: false

@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { BarChart3, TrendingUp, Clock, AlertTriangle, Zap, CheckCircle2, Award } from 'lucide-react';
 import { PageHeader } from '../../components/layout/PageHeader';
-import { getAnalyticsMock } from '../../services/mocks/handlers';
+import { analyticsApi } from '../../services/api/client';
 import type { AnalyticsSummary } from '../../services/api/types';
 
 export function AnalyticsPage() {
@@ -9,7 +9,7 @@ export function AnalyticsPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    getAnalyticsMock().then((res) => {
+    analyticsApi.getAnalytics('ws-1').then((res) => {
       setData(res);
       setLoading(false);
     });

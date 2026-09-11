@@ -1,20 +1,93 @@
 import { useState, useEffect } from 'react';
-import { Bot, Terminal } from 'lucide-react';
+import { Bot, Terminal, Plus, X, Search, Sparkles, Copy, Check } from 'lucide-react';
 import { PageHeader } from '../../components/layout/PageHeader';
-import { getTasksMock } from '../../services/mocks/handlers';
+import { taskApi } from '../../services/api/client';
 import type { AgentTask } from '../../services/api/types';
 
 export function TasksPage() {
   const [tasks, setTasks] = useState<AgentTask[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedTask, setSelectedTask] = useState<AgentTask | null>(null);
+  const [showModal, setShowModal] = useState(false);
+  const [filterStatus, setFilterStatus] = useState<string>('ALL');
+  const [search, setSearch] = useState('');
+  const [copied, setCopied] = useState(false);
+
+  // New task form
+  const [taskTitle, setTaskTitle] = useState('');
+  const [agentRole, setAgentRole] = useState<'RefactorAgent' | 'DocAgent' | 'SecurityAgent' | 'TestAgent'>('RefactorAgent');
+  const [targetContext, setTargetContext] = useState('Whole Repository');
 
   useEffect(() => {
-    getTasksMock().then((res) => {
+    taskApi.listTasks('ws-1').then((res) => {
       setTasks(res);
       setLoading(false);
     });
   }, []);
+
+  const handleCreateTask = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!taskTitle.trim()) return;
+
+    const taskId = `task-${Date.now().toString().slice(-4)}`;
+    const newTask: AgentTask = {
+      id: taskId,
+      title: taskTitle,
+      status: 'IN_PROGRESS',
+      agent: agentRole,
+      progress: 25,
+      startTime: new Date().toISOString(),
+      logs: `[INFO] Initialized ${agentRole} on target: ${targetContext}\n[INFO] Loading AST and symbol index...\n[INFO] Neural copilot thread spawned.`,
+    };
+
+    setTasks((prev) => [newTask, ...prev]);
+    setTaskTitle('');
+    setShowModal(false);
+
+    // Simulate progressive agent execution
+    setTimeout(() => {
+      setTasks((prev) =>
+        prev.map((t) =>
+          t.id === taskId
+            ? {
+                ...t,
+                progress: 68,
+                logs: t.logs + `\n[INFO] Code analysis complete. Generated 4 optimization patches.\n[INFO] Running lint & typecheck validations...`,
+              }
+            : t
+        )
+      );
+    }, 2200);
+
+    setTimeout(() => {
+      setTasks((prev) =>
+        prev.map((t) =>
+          t.id === taskId
+            ? {
+                ...t,
+                progress: 100,
+                status: 'COMPLETED',
+                logs: t.logs + `\n[SUCCESS] Verified all checks passed. Pull Request #142 created with automated changelog.`,
+              }
+            : t
+        )
+      );
+    }, 4500);
+  };
+
+  const copyLog = (logText: string) => {
+    navigator.clipboard.writeText(logText);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  const filtered = tasks.filter((t) => {
+    const matchStatus = filterStatus === 'ALL' || t.status === filterStatus;
+    const matchSearch =
+      t.title.toLowerCase().includes(search.toLowerCase()) ||
+      t.agent.toLowerCase().includes(search.toLowerCase());
+    return matchStatus && matchSearch;
+  });
 
   return (
     <>
@@ -24,12 +97,52 @@ export function TasksPage() {
       />
 
       <div className="space-y-6">
+        {/* Top Controls */}
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="flex items-center gap-2 w-full sm:w-auto">
+            <div className="relative flex-1 sm:w-64">
+              <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" />
+              <input
+                type="text"
+                placeholder="Search tasks or agents..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="w-full pl-9 pr-4 py-2 bg-zinc-900 border border-zinc-800 rounded-lg text-xs text-white"
+              />
+            </div>
+            <div className="flex border border-zinc-800 rounded-lg overflow-hidden bg-zinc-900 text-xs">
+              {['ALL', 'IN_PROGRESS', 'COMPLETED'].map((st) => (
+                <button
+                  key={st}
+                  onClick={() => setFilterStatus(st)}
+                  className={`px-3 py-1.5 font-medium transition-colors ${
+                    filterStatus === st
+                      ? 'bg-indigo-600/20 text-indigo-400 font-bold'
+                      : 'text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  {st === 'ALL' ? 'All' : st.replace('_', ' ')}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <button
+            onClick={() => setShowModal(true)}
+            className="primary-button inline-flex items-center gap-2 px-3 py-2 text-xs font-medium w-full sm:w-auto justify-center"
+          >
+            <Plus size={15} /> New Agent Task
+          </button>
+        </div>
+
         {/* Task Cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {loading ? (
             <div className="panel p-8 text-center text-zinc-400 col-span-3">Loading tasks...</div>
+          ) : filtered.length === 0 ? (
+            <div className="panel p-8 text-center text-zinc-400 col-span-3">No matching agent tasks found.</div>
           ) : (
-            tasks.map((task) => (
+            filtered.map((task) => (
               <div
                 key={task.id}
                 onClick={() => setSelectedTask(task)}
@@ -82,17 +195,96 @@ export function TasksPage() {
                   <h3 className="text-base font-bold text-white">{selectedTask.title}</h3>
                   <span className="text-xs text-zinc-400 font-mono">Agent: {selectedTask.agent} | ID: {selectedTask.id}</span>
                 </div>
-                <button
-                  onClick={() => setSelectedTask(null)}
-                  className="text-xs text-zinc-400 hover:text-white"
-                >
-                  Close
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => copyLog(selectedTask.logs || '')}
+                    className="quiet-button px-2.5 py-1 text-xs text-zinc-300 flex items-center gap-1"
+                  >
+                    {copied ? <Check size={13} className="text-emerald-400" /> : <Copy size={13} />}
+                    {copied ? 'Copied' : 'Copy'}
+                  </button>
+                  <button
+                    onClick={() => setSelectedTask(null)}
+                    className="text-xs text-zinc-400 hover:text-white"
+                  >
+                    <X size={18} />
+                  </button>
+                </div>
+              </div>
+
+              <div className="bg-zinc-950 p-4 rounded-lg font-mono text-xs text-emerald-400 h-64 overflow-y-auto whitespace-pre-wrap border border-zinc-800 leading-relaxed">
+                {selectedTask.logs || 'No execution logs available.'}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* New Task Modal */}
+        {showModal && (
+          <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+            <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-6 max-w-md w-full shadow-2xl space-y-4">
+              <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
+                <h3 className="text-base font-bold text-white flex items-center gap-2">
+                  <Sparkles size={16} className="text-indigo-400" /> Dispatch New Agent Task
+                </h3>
+                <button onClick={() => setShowModal(false)} className="text-zinc-400 hover:text-white">
+                  <X size={18} />
                 </button>
               </div>
 
-              <div className="bg-zinc-950 p-4 rounded-lg font-mono text-xs text-emerald-400 h-64 overflow-y-auto whitespace-pre-wrap border border-zinc-800">
-                {selectedTask.logs || 'No execution logs available.'}
-              </div>
+              <form onSubmit={handleCreateTask} className="space-y-4 text-xs">
+                <div>
+                  <label className="block text-zinc-300 font-medium mb-1">Task Title</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Refactor auth controller to JWT"
+                    value={taskTitle}
+                    onChange={(e) => setTaskTitle(e.target.value)}
+                    className="w-full px-3 py-2 bg-zinc-800 border border-zinc-700 rounded-lg text-white"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-zinc-300 font-medium mb-1">Specialized Agent</label>
+                  <select
+                    value={agentRole}
+                    onChange={(e) => setAgentRole(e.target.value as typeof agentRole)}
+                    className="w-full px-3 py-2 bg-zinc-800 border border-zinc-700 rounded-lg text-white"
+                  >
+                    <option value="RefactorAgent">RefactorAgent (Code cleanup & modernization)</option>
+                    <option value="DocAgent">DocAgent (OpenAPI specs & documentation)</option>
+                    <option value="SecurityAgent">SecurityAgent (Vulnerability scans & fixes)</option>
+                    <option value="TestAgent">TestAgent (Unit & integration test generator)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-zinc-300 font-medium mb-1">Target Context</label>
+                  <select
+                    value={targetContext}
+                    onChange={(e) => setTargetContext(e.target.value)}
+                    className="w-full px-3 py-2 bg-zinc-800 border border-zinc-700 rounded-lg text-white"
+                  >
+                    <option value="Whole Repository">Whole Repository (AST Index)</option>
+                    <option value="forgeos-backend">forgeos-backend (Java 21)</option>
+                    <option value="forgeos-web">forgeos-web (React 18)</option>
+                  </select>
+                </div>
+
+                <div className="flex justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowModal(false)}
+                    className="quiet-button px-4 py-2"
+                  >
+                    Cancel
+                  </button>
+                  <button type="submit" className="primary-button px-4 py-2">
+                    Dispatch Agent
+                  </button>
+                </div>
+              </form>
             </div>
           </div>
         )}

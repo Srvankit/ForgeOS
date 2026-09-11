@@ -1,20 +1,50 @@
 import { useState, useEffect } from 'react';
-import { FolderGit2, GitBranch, Star, GitFork, ExternalLink, Plus, Search, ShieldCheck } from 'lucide-react';
+import { FolderGit2, GitBranch, Star, GitFork, ExternalLink, Plus, Search, ShieldCheck, X } from 'lucide-react';
 import { PageHeader } from '../../components/layout/PageHeader';
-import { getRepositoriesMock } from '../../services/mocks/handlers';
+import { repositoryApi } from '../../services/api/client';
 import type { RepositoryItem } from '../../services/api/types';
 
 export function RepositoriesPage() {
   const [repositories, setRepositories] = useState<RepositoryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [showModal, setShowModal] = useState(false);
+  const [repoName, setRepoName] = useState('');
+  const [repoProvider, setRepoProvider] = useState<'GITHUB' | 'GITLAB'>('GITHUB');
+  const [repoUrl, setRepoUrl] = useState('');
+  const [defaultBranch, setDefaultBranch] = useState('main');
 
   useEffect(() => {
-    getRepositoriesMock().then((data) => {
+    repositoryApi.listRepositories('ws-1').then((data) => {
       setRepositories(data);
       setLoading(false);
     });
   }, []);
+
+  const handleConnectRepo = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!repoName.trim()) return;
+
+    const newRepo: RepositoryItem = {
+      id: `repo-${Date.now()}`,
+      workspaceId: 'ws-1',
+      projectId: 'p-1',
+      name: repoName,
+      url: repoUrl || `https://github.com/velorix/${repoName}`,
+      defaultBranch: defaultBranch || 'main',
+      providerType: repoProvider,
+      providerIdentifier: `velorix/${repoName}`,
+      stars: 1,
+      forks: 0,
+      lastCommitMessage: 'initial commit: linked with ForgeOS workspace',
+    };
+
+    setRepositories([newRepo, ...repositories]);
+    setRepoName('');
+    setRepoUrl('');
+    setDefaultBranch('main');
+    setShowModal(false);
+  };
 
   const filtered = repositories.filter((r) =>
     r.name.toLowerCase().includes(search.toLowerCase()) ||
@@ -40,7 +70,10 @@ export function RepositoriesPage() {
               className="w-full pl-9 pr-4 py-2 bg-zinc-900 border border-zinc-800 rounded-lg text-sm text-white focus:outline-none focus:border-indigo-500"
             />
           </div>
-          <button className="primary-button inline-flex items-center gap-2 px-4 py-2 text-sm font-medium w-full sm:w-auto justify-center">
+          <button
+            onClick={() => setShowModal(true)}
+            className="primary-button inline-flex items-center gap-2 px-4 py-2 text-sm font-medium w-full sm:w-auto justify-center"
+          >
             <Plus size={16} /> Connect Repository
           </button>
         </div>
@@ -64,37 +97,34 @@ export function RepositoriesPage() {
                       <span className="text-xs px-2 py-0.5 rounded bg-zinc-800 text-zinc-400 font-mono">
                         {repo.providerType}
                       </span>
+                      <span className="text-xs text-zinc-500 font-mono flex items-center gap-1">
+                        <GitBranch size={12} /> {repo.defaultBranch}
+                      </span>
                     </div>
-                    <p className="text-xs text-zinc-400 font-mono mt-0.5">{repo.providerIdentifier}</p>
-                    {repo.lastCommitMessage && (
-                      <p className="text-xs text-zinc-400 mt-2 flex items-center gap-1.5">
-                        <GitBranch size={13} className="text-indigo-400" />
-                        <span className="font-mono text-zinc-300">{repo.defaultBranch}</span> · {repo.lastCommitMessage}
-                      </p>
-                    )}
+                    <p className="text-xs text-zinc-400 mt-1 font-mono">{repo.providerIdentifier}</p>
+                    <div className="flex items-center gap-3 text-xs text-zinc-400 mt-2">
+                      <span className="flex items-center gap-1 text-amber-400">
+                        <Star size={12} /> {repo.stars}
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <GitFork size={12} /> {repo.forks}
+                      </span>
+                      <span className="text-zinc-500">Commit: {repo.lastCommitMessage}</span>
+                    </div>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-6 self-end md:self-center">
-                  <div className="flex items-center gap-4 text-xs text-zinc-400">
-                    <span className="flex items-center gap-1">
-                      <Star size={14} className="text-amber-400" /> {repo.stars ?? 0}
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <GitFork size={14} className="text-zinc-500" /> {repo.forks ?? 0}
-                    </span>
-                    <span className="flex items-center gap-1 text-emerald-400">
-                      <ShieldCheck size={14} /> Scan Passed
-                    </span>
-                  </div>
-
+                <div className="flex items-center gap-3 self-end md:self-center">
+                  <span className="text-xs text-emerald-400 flex items-center gap-1 bg-emerald-500/10 px-2.5 py-1 rounded-full border border-emerald-500/20">
+                    <ShieldCheck size={13} /> Scanned
+                  </span>
                   <a
                     href={repo.url}
                     target="_blank"
                     rel="noreferrer"
-                    className="quiet-button p-2 text-xs flex items-center gap-1"
+                    className="quiet-button p-2 text-zinc-400 hover:text-white"
                   >
-                    <ExternalLink size={14} />
+                    <ExternalLink size={16} />
                   </a>
                 </div>
               </div>
@@ -102,6 +132,99 @@ export function RepositoriesPage() {
           )}
         </div>
       </div>
+
+      {/* Connect Repository Modal */}
+      {showModal && (
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-6 max-w-md w-full shadow-2xl space-y-4">
+            <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
+              <h3 className="text-base font-bold text-white flex items-center gap-2">
+                <FolderGit2 size={18} className="text-indigo-400" /> Connect Code Repository
+              </h3>
+              <button onClick={() => setShowModal(false)} className="text-zinc-400 hover:text-white">
+                <X size={18} />
+              </button>
+            </div>
+
+            <form onSubmit={handleConnectRepo} className="space-y-4 text-xs">
+              <div>
+                <label className="block text-zinc-300 font-medium mb-1">Provider</label>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setRepoProvider('GITHUB')}
+                    className={`flex-1 py-2 rounded-lg border font-semibold ${
+                      repoProvider === 'GITHUB'
+                        ? 'bg-indigo-600/20 border-indigo-500 text-indigo-400'
+                        : 'bg-zinc-800 border-zinc-700 text-zinc-400'
+                    }`}
+                  >
+                    GitHub
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRepoProvider('GITLAB')}
+                    className={`flex-1 py-2 rounded-lg border font-semibold ${
+                      repoProvider === 'GITLAB'
+                        ? 'bg-indigo-600/20 border-indigo-500 text-indigo-400'
+                        : 'bg-zinc-800 border-zinc-700 text-zinc-400'
+                    }`}
+                  >
+                    GitLab
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-zinc-300 font-medium mb-1">Repository Name</label>
+                <input
+                  type="text"
+                  placeholder="e.g. auth-service"
+                  value={repoName}
+                  onChange={(e) => setRepoName(e.target.value)}
+                  className="w-full px-3 py-2 bg-zinc-800 border border-zinc-700 rounded-lg text-white"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-zinc-300 font-medium mb-1">Repository URL (Optional)</label>
+                <input
+                  type="url"
+                  placeholder="https://github.com/org/repo"
+                  value={repoUrl}
+                  onChange={(e) => setRepoUrl(e.target.value)}
+                  className="w-full px-3 py-2 bg-zinc-800 border border-zinc-700 rounded-lg text-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-zinc-300 font-medium mb-1">Default Branch</label>
+                <input
+                  type="text"
+                  placeholder="main"
+                  value={defaultBranch}
+                  onChange={(e) => setDefaultBranch(e.target.value)}
+                  className="w-full px-3 py-2 bg-zinc-800 border border-zinc-700 rounded-lg text-white"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowModal(false)}
+                  className="quiet-button px-4 py-2"
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="primary-button px-4 py-2">
+                  Connect Repository
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </>
   );
 }

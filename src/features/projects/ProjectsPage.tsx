@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { Code2, Plus, ArrowUpRight, Search, CheckCircle2, AlertCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { PageHeader } from '../../components/layout/PageHeader';
-import { getProjectsMock } from '../../services/mocks/handlers';
+import { projectApi } from '../../services/api/client';
 import type { DashboardProject } from '../../services/api/types';
 
 export function ProjectsPage() {
@@ -14,7 +14,7 @@ export function ProjectsPage() {
   const [desc, setDesc] = useState('');
 
   useEffect(() => {
-    getProjectsMock().then((data) => {
+    projectApi.listProjects('ws-1').then((data) => {
       setProjects(data);
       setLoading(false);
     });

@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Briefcase, Plus, Users, Shield, Key, CheckCircle2, ArrowRight } from 'lucide-react';
 import { PageHeader } from '../../components/layout/PageHeader';
-import { getWorkspacesMock } from '../../services/mocks/handlers';
+import { workspaceApi } from '../../services/api/client';
 import type { WorkspaceItem } from '../../services/api/types';
 
 export function WorkspacesPage() {
@@ -11,7 +11,7 @@ export function WorkspacesPage() {
   const [newWsName, setNewWsName] = useState('');
 
   useEffect(() => {
-    getWorkspacesMock().then((data) => {
+    workspaceApi.listWorkspaces().then((data) => {
       setWorkspaces(data);
       setLoading(false);
     });

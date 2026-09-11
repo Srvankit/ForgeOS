@@ -1,5 +1,8 @@
-import { AlertCircle, Bell, Menu, PanelLeftClose, PanelLeftOpen, Rocket, Search, Sparkles } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { AlertCircle, Bell, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Rocket, Search, Settings, Sparkles, User } from 'lucide-react';
 import { ChevronRight } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { ROUTES } from '../../constants/routes';
 
 type TopbarProps = {
   collapsed: boolean;
@@ -22,6 +25,38 @@ export function Topbar({
   onOpenAi,
   onToggleNotices,
 }: TopbarProps) {
+  const navigate = useNavigate();
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [hasUnread, setHasUnread] = useState(true);
+  const [user, setUser] = useState({ name: 'Maya Chen', role: 'Admin', email: 'maya@velorix.com' });
+
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem('forgeos.user');
+      if (stored) {
+        setUser(JSON.parse(stored));
+      }
+    } catch {
+      // fallback to default
+    }
+  }, []);
+
+  const handleLogout = () => {
+    localStorage.removeItem('forgeos.accessToken');
+    localStorage.removeItem('forgeos.user');
+    localStorage.setItem('forgeos.loggedOut', 'true');
+    navigate(ROUTES.signIn);
+  };
+
+  const getInitials = (name: string) => {
+    return name
+      .split(' ')
+      .map((n) => n[0])
+      .join('')
+      .substring(0, 2)
+      .toUpperCase();
+  };
+
   return (
     <header className="topbar">
       <div className="topbar-left">
@@ -52,16 +87,21 @@ export function Topbar({
         <button className="icon-button ai-button" onClick={onOpenAi} aria-label="Open AI workspace">
           <Sparkles size={17} />
         </button>
-        <div className="notification-wrap">
+        <div className="notification-wrap relative">
           <button className="icon-button" onClick={onToggleNotices} aria-label="Notifications">
             <Bell size={17} />
-            <span className="notification-dot" />
+            {hasUnread && <span className="notification-dot" />}
           </button>
           {noticeOpen && (
             <div className="popover notification-popover">
-              <div className="popover-header">
+              <div className="popover-header flex items-center justify-between pb-2 mb-2 border-b border-zinc-800">
                 <strong>Notifications</strong>
-                <button className="text-button">Mark all read</button>
+                <button
+                  className="text-button text-xs text-indigo-400 hover:text-indigo-300"
+                  onClick={() => setHasUnread(false)}
+                >
+                  {hasUnread ? 'Mark all read' : 'All caught up'}
+                </button>
               </div>
               <div className="notification">
                 <span className="notification-icon blue">
@@ -69,7 +109,7 @@ export function Topbar({
                 </span>
                 <span>
                   <strong>Deployment completed</strong>
-                  <small>forge-web · production · 8m ago</small>
+                  <small>forgeos-web · Production · 8m ago</small>
                 </span>
               </div>
               <div className="notification">
@@ -78,15 +118,52 @@ export function Topbar({
                 </span>
                 <span>
                   <strong>Build attention needed</strong>
-                  <small>forge-data · 42m ago</small>
+                  <small>data-pipeline · 42m ago</small>
                 </span>
               </div>
             </div>
           )}
         </div>
-        <button className="top-avatar" aria-label="Open account menu">
-          MC
-        </button>
+
+        <div className="relative">
+          <button
+            className="top-avatar"
+            onClick={() => setAccountMenuOpen(!accountMenuOpen)}
+            aria-label="Open account menu"
+          >
+            {getInitials(user.name)}
+          </button>
+
+          {accountMenuOpen && (
+            <div className="popover absolute right-0 mt-2 w-56 bg-zinc-900 border border-zinc-800 rounded-xl p-2 shadow-2xl z-50">
+              <div className="px-3 py-2 border-b border-zinc-800 mb-1">
+                <p className="text-xs font-bold text-white">{user.name}</p>
+                <p className="text-[11px] text-zinc-400 truncate">{user.email}</p>
+              </div>
+              <Link
+                to={ROUTES.settings}
+                onClick={() => setAccountMenuOpen(false)}
+                className="flex items-center gap-2 px-3 py-2 text-xs text-zinc-300 hover:text-white hover:bg-zinc-800 rounded-lg transition-colors"
+              >
+                <Settings size={14} /> Settings & API Keys
+              </Link>
+              <Link
+                to={ROUTES.billing}
+                onClick={() => setAccountMenuOpen(false)}
+                className="flex items-center gap-2 px-3 py-2 text-xs text-zinc-300 hover:text-white hover:bg-zinc-800 rounded-lg transition-colors"
+              >
+                <User size={14} /> Billing & Plan
+              </Link>
+              <div className="border-t border-zinc-800 my-1" />
+              <button
+                onClick={handleLogout}
+                className="flex items-center gap-2 px-3 py-2 text-xs text-red-400 hover:bg-red-500/10 rounded-lg w-full text-left transition-colors"
+              >
+                <LogOut size={14} /> Sign out
+              </button>
+            </div>
+          )}
+        </div>
       </div>
     </header>
   );

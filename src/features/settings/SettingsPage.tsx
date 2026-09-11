@@ -1,17 +1,51 @@
-import { useState } from 'react';
-import { Key, ShieldCheck, User, Copy, Check } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { Key, User, Copy, Check, RefreshCw, Bell, CheckCircle2, X } from 'lucide-react';
 import { PageHeader } from '../../components/layout/PageHeader';
 
 export function SettingsPage() {
-  const [apiKey] = useState('forge_live_sk_902184918239018239081239');
+  const [apiKey, setApiKey] = useState('forge_live_sk_902184918239018239081239');
   const [copied, setCopied] = useState(false);
-  const [name, setName] = useState('Maya Lin');
+  const [name, setName] = useState('Maya Chen');
   const [email, setEmail] = useState('maya@velorix.com');
+  const [toastNotice, setToastNotice] = useState<string | null>(null);
+
+  // Preference switches
+  const [emailAlerts, setEmailAlerts] = useState(true);
+  const [deployWebhooks, setDeployWebhooks] = useState(true);
+  const [securityScans, setSecurityScans] = useState(true);
+
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem('forgeos.user');
+      if (stored) {
+        const u = JSON.parse(stored);
+        if (u.name) setName(u.name);
+        if (u.email) setEmail(u.email);
+      }
+    } catch {
+      // fallback
+    }
+  }, []);
 
   const copyKey = () => {
     navigator.clipboard.writeText(apiKey);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
+  };
+
+  const regenerateKey = () => {
+    const newKey = `forge_live_sk_${Math.random().toString(36).substring(2, 15)}${Math.random().toString(36).substring(2, 15)}`;
+    setApiKey(newKey);
+    setToastNotice('New API key generated and activated. Please update your environment variables.');
+    setTimeout(() => setToastNotice(null), 4000);
+  };
+
+  const handleSaveProfile = (e: React.FormEvent) => {
+    e.preventDefault();
+    const updated = { name, email, role: 'Admin' };
+    localStorage.setItem('forgeos.user', JSON.stringify(updated));
+    setToastNotice('Profile settings saved successfully.');
+    setTimeout(() => setToastNotice(null), 3000);
   };
 
   return (
@@ -21,9 +55,21 @@ export function SettingsPage() {
         description="Personal account details, Personal Access Tokens (API Keys), theme preferences, and security."
       />
 
+      {toastNotice && (
+        <div className="p-3 mb-6 rounded-xl bg-indigo-500/10 border border-indigo-500/30 text-indigo-300 text-xs flex items-center justify-between animate-fade-in">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 size={16} className="text-indigo-400" />
+            <span>{toastNotice}</span>
+          </div>
+          <button onClick={() => setToastNotice(null)} className="text-zinc-400 hover:text-white">
+            <X size={14} />
+          </button>
+        </div>
+      )}
+
       <div className="space-y-6 max-w-4xl">
         {/* Profile Settings */}
-        <div className="panel p-6 rounded-xl border border-zinc-800 space-y-4">
+        <form onSubmit={handleSaveProfile} className="panel p-6 rounded-xl border border-zinc-800 space-y-4">
           <h3 className="text-sm font-bold text-white flex items-center gap-2">
             <User size={16} className="text-indigo-400" /> User Profile
           </h3>
@@ -48,14 +94,24 @@ export function SettingsPage() {
               />
             </div>
           </div>
-          <button className="primary-button px-4 py-2 text-xs font-medium">Save Profile Changes</button>
-        </div>
+          <button type="submit" className="primary-button px-4 py-2 text-xs font-medium">
+            Save Profile Changes
+          </button>
+        </form>
 
         {/* API Tokens */}
         <div className="panel p-6 rounded-xl border border-zinc-800 space-y-4">
-          <h3 className="text-sm font-bold text-white flex items-center gap-2">
-            <Key size={16} className="text-purple-400" /> Personal Access Token (API Key)
-          </h3>
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-bold text-white flex items-center gap-2">
+              <Key size={16} className="text-purple-400" /> Personal Access Token (API Key)
+            </h3>
+            <button
+              onClick={regenerateKey}
+              className="quiet-button px-3 py-1.5 text-xs flex items-center gap-1.5 text-zinc-300 hover:text-white"
+            >
+              <RefreshCw size={12} /> Regenerate Key
+            </button>
+          </div>
           <p className="text-xs text-zinc-400">Use this token to authenticate CLI tools and automated CI scripts with the ForgeOS API.</p>
 
           <div className="flex items-center gap-2">
@@ -75,19 +131,51 @@ export function SettingsPage() {
           </div>
         </div>
 
-        {/* Security & 2FA */}
+        {/* Notifications & Security */}
         <div className="panel p-6 rounded-xl border border-zinc-800 space-y-4">
           <h3 className="text-sm font-bold text-white flex items-center gap-2">
-            <ShieldCheck size={16} className="text-emerald-400" /> Security & Two-Factor Authentication
+            <Bell size={16} className="text-blue-400" /> Notifications & Security Alerts
           </h3>
-          <div className="flex items-center justify-between">
-            <div>
-              <strong className="text-sm font-semibold text-white block">Authenticator App (2FA)</strong>
-              <span className="text-xs text-zinc-400">Enabled with Google Authenticator</span>
+
+          <div className="space-y-3 text-xs">
+            <div className="flex items-center justify-between p-3 rounded-lg bg-zinc-900/60 border border-zinc-800/80">
+              <div>
+                <strong className="text-white block">Email alerts for failed deployments</strong>
+                <span className="text-zinc-400">Receive instantaneous notifications when a build pipeline fails</span>
+              </div>
+              <input
+                type="checkbox"
+                checked={emailAlerts}
+                onChange={(e) => setEmailAlerts(e.target.checked)}
+                className="w-4 h-4 accent-indigo-500 rounded"
+              />
             </div>
-            <span className="px-2.5 py-1 rounded bg-emerald-500/10 text-emerald-400 text-xs font-semibold border border-emerald-500/20">
-              Active
-            </span>
+
+            <div className="flex items-center justify-between p-3 rounded-lg bg-zinc-900/60 border border-zinc-800/80">
+              <div>
+                <strong className="text-white block">Real-time webhook events</strong>
+                <span className="text-zinc-400">Forward CI/CD status changes to linked Slack channels</span>
+              </div>
+              <input
+                type="checkbox"
+                checked={deployWebhooks}
+                onChange={(e) => setDeployWebhooks(e.target.checked)}
+                className="w-4 h-4 accent-indigo-500 rounded"
+              />
+            </div>
+
+            <div className="flex items-center justify-between p-3 rounded-lg bg-zinc-900/60 border border-zinc-800/80">
+              <div>
+                <strong className="text-white block">Automated dependency vulnerability audits</strong>
+                <span className="text-zinc-400">Trigger AI Agent security scans when new PRs are opened</span>
+              </div>
+              <input
+                type="checkbox"
+                checked={securityScans}
+                onChange={(e) => setSecurityScans(e.target.checked)}
+                className="w-4 h-4 accent-indigo-500 rounded"
+              />
+            </div>
           </div>
         </div>
       </div>
