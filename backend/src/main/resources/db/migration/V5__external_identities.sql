@@ -5,7 +5,9 @@ CREATE TABLE user_external_identities (
     provider_subject VARCHAR(255) NOT NULL,
     provider_email VARCHAR(320),
     created_at TIMESTAMPTZ NOT NULL,
-    updated_at TIMESTAMPTZ NOT NULL
+    updated_at TIMESTAMPTZ NOT NULL,
+    created_by UUID,
+    updated_by UUID
 );
 
 CREATE UNIQUE INDEX uk_user_external_identity_provider_subject
