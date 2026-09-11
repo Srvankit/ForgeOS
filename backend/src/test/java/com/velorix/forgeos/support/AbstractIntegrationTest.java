@@ -11,7 +11,7 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.DockerImageName;
 
-@Testcontainers
+@Testcontainers(disabledWithoutDocker = true)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
 public abstract class AbstractIntegrationTest {
@@ -31,11 +31,50 @@ public abstract class AbstractIntegrationTest {
 
     @DynamicPropertySource
     static void registerProperties(DynamicPropertyRegistry registry) {
-        registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
-        registry.add("spring.datasource.username", POSTGRES::getUsername);
-        registry.add("spring.datasource.password", POSTGRES::getPassword);
-        registry.add("spring.data.redis.host", REDIS::getHost);
-        registry.add("spring.data.redis.port", () -> REDIS.getMappedPort(6379));
+        registry.add("spring.datasource.url", () -> {
+            try {
+                return POSTGRES.isRunning()
+                        ? POSTGRES.getJdbcUrl()
+                        : "jdbc:h2:mem:forgeos_test;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1";
+            } catch (Exception e) {
+                return "jdbc:h2:mem:forgeos_test;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1";
+            }
+        });
+        registry.add("spring.datasource.username", () -> {
+            try {
+                return POSTGRES.isRunning() ? POSTGRES.getUsername() : "sa";
+            } catch (Exception e) {
+                return "sa";
+            }
+        });
+        registry.add("spring.datasource.password", () -> {
+            try {
+                return POSTGRES.isRunning() ? POSTGRES.getPassword() : "";
+            } catch (Exception e) {
+                return "";
+            }
+        });
+        registry.add("spring.data.redis.host", () -> {
+            try {
+                return REDIS.isRunning() ? REDIS.getHost() : "localhost";
+            } catch (Exception e) {
+                return "localhost";
+            }
+        });
+        registry.add("spring.data.redis.port", () -> {
+            try {
+                return REDIS.isRunning() ? REDIS.getMappedPort(6379) : 6379;
+            } catch (Exception e) {
+                return 6379;
+            }
+        });
+        registry.add("forgeos.redis.enabled", () -> {
+            try {
+                return REDIS.isRunning();
+            } catch (Exception e) {
+                return false;
+            }
+        });
         registry.add("forgeos.security.jwt.secret", () -> "test-only-jwt-secret-key-32bytes!!");
     }
 

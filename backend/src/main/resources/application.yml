@@ -69,7 +69,7 @@ forgeos:
     api-requests-per-minute: 120
   encryption:
     provider-token-key: ${FORGEOS_TOKEN_ENCRYPTION_KEY:}
-    oauth:
+  oauth:
     google:
       client-id: ${FORGEOS_OAUTH_GOOGLE_CLIENT_ID:}
       client-secret: ${FORGEOS_OAUTH_GOOGLE_CLIENT_SECRET:}
