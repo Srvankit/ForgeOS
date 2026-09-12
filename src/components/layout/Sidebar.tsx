@@ -62,8 +62,8 @@ export function Sidebar({
   return (
     <aside className={`sidebar ${collapsed ? 'sidebar-collapsed' : ''} ${mobileOpen ? 'sidebar-mobile-open' : ''}`}>
       <div className="brand-row">
-        <Link to={ROUTES.home} className="brand" aria-label="ForgeOS dashboard" onClick={onCloseMobile}>
-          <img src="/FORGE_OS_FINAL_LOGO.png" alt="ForgeOS" className="brand-logo" />
+        <Link to={ROUTES.dashboard} className="brand" aria-label="ForgeOS dashboard" onClick={onCloseMobile}>
+          <img src="/forgeos-icon.png" alt="ForgeOS" className="brand-logo rounded-xl" />
           <span className="brand-copy">
             <strong>Forge</strong>
             <span>OS</span>
@@ -86,52 +86,59 @@ export function Sidebar({
         </button>
 
         {workspaceOpen && (
-          <div className="popover workspace-popover">
-            <div className="popover-label">Your workspaces</div>
-            <button
-              className={`workspace-option ${activeWorkspace.name === 'Velorix' ? 'selected' : ''}`}
-              onClick={() => selectWorkspace('Velorix', 'V', 'Product Engineering')}
-            >
-              <span className="workspace-mark">V</span>
-              <span>
-                <strong>Velorix</strong>
-                <small>Product Engineering</small>
-              </span>
-              {activeWorkspace.name === 'Velorix' && <Check size={15} className="check text-indigo-400" />}
-            </button>
-            <button
-              className={`workspace-option ${activeWorkspace.name === 'Atlas Labs' ? 'selected' : ''}`}
-              onClick={() => selectWorkspace('Atlas Labs', 'A', 'Engineering')}
-            >
-              <span className="workspace-mark purple">A</span>
-              <span>
-                <strong>Atlas Labs</strong>
-                <small>Engineering</small>
-              </span>
-              {activeWorkspace.name === 'Atlas Labs' && <Check size={15} className="check text-indigo-400" />}
-            </button>
-            <button
-              className={`workspace-option ${activeWorkspace.name === 'Northstar' ? 'selected' : ''}`}
-              onClick={() => selectWorkspace('Northstar', 'N', 'Product')}
-            >
-              <span className="workspace-mark orange">N</span>
-              <span>
-                <strong>Northstar</strong>
-                <small>Product</small>
-              </span>
-              {activeWorkspace.name === 'Northstar' && <Check size={15} className="check text-indigo-400" />}
-            </button>
-            <div className="popover-divider" />
-            <button
-              className="popover-action"
-              onClick={() => {
-                onToggleWorkspace();
-                navigate(ROUTES.workspaces);
-              }}
-            >
-              <Plus size={15} /> Manage workspaces
-            </button>
-          </div>
+          <>
+            <div
+              className="fixed inset-0 z-40"
+              onClick={onToggleWorkspace}
+              aria-hidden="true"
+            />
+            <div className="popover workspace-popover relative z-50">
+              <div className="popover-label">Your workspaces</div>
+              <button
+                className={`workspace-option ${activeWorkspace.name === 'Velorix' ? 'selected' : ''}`}
+                onClick={() => selectWorkspace('Velorix', 'V', 'Product Engineering')}
+              >
+                <span className="workspace-mark">V</span>
+                <span>
+                  <strong>Velorix</strong>
+                  <small>Product Engineering</small>
+                </span>
+                {activeWorkspace.name === 'Velorix' && <Check size={15} className="check text-indigo-400" />}
+              </button>
+              <button
+                className={`workspace-option ${activeWorkspace.name === 'Atlas Labs' ? 'selected' : ''}`}
+                onClick={() => selectWorkspace('Atlas Labs', 'A', 'Engineering')}
+              >
+                <span className="workspace-mark purple">A</span>
+                <span>
+                  <strong>Atlas Labs</strong>
+                  <small>Engineering</small>
+                </span>
+                {activeWorkspace.name === 'Atlas Labs' && <Check size={15} className="check text-indigo-400" />}
+              </button>
+              <button
+                className={`workspace-option ${activeWorkspace.name === 'Northstar' ? 'selected' : ''}`}
+                onClick={() => selectWorkspace('Northstar', 'N', 'Product')}
+              >
+                <span className="workspace-mark orange">N</span>
+                <span>
+                  <strong>Northstar</strong>
+                  <small>Product</small>
+                </span>
+                {activeWorkspace.name === 'Northstar' && <Check size={15} className="check text-indigo-400" />}
+              </button>
+              <div className="popover-divider" />
+              <button
+                className="popover-action"
+                onClick={() => {
+                  onToggleWorkspace();
+                  navigate(ROUTES.workspaces);
+                }}
+              >
+                <Plus size={15} /> Manage workspaces
+              </button>
+            </div>
+          </>
         )}
       </div>
 
@@ -153,22 +160,28 @@ export function Sidebar({
       </div>
 
       <div className="sidebar-footer relative">
-        <div className="usage-card">
+        <Link
+          to={ROUTES.billing}
+          onClick={onCloseMobile}
+          className="usage-card block hover:border-indigo-500/40 transition-colors cursor-pointer group"
+          title="View AI credit usage and plan"
+        >
           <div className="usage-heading">
-            <span>AI credits</span>
+            <span className="group-hover:text-indigo-400 transition-colors">AI credits</span>
             <span>68%</span>
           </div>
           <div className="progress">
             <span style={{ width: '68%' }} />
           </div>
           <small>6,820 of 10,000 credits used</small>
-        </div>
+        </Link>
 
         <div className="relative">
           <button
             className="user-button w-full"
             onClick={() => setUserMenuOpen(!userMenuOpen)}
             aria-label="User account options"
+            aria-expanded={userMenuOpen}
           >
             <span className="avatar">{getInitials(user.name)}</span>
             <span className="user-copy">
@@ -179,40 +192,56 @@ export function Sidebar({
           </button>
 
           {userMenuOpen && (
-            <div className="popover user-popover absolute bottom-full left-0 mb-2 w-full bg-zinc-900 border border-zinc-800 rounded-xl p-2 shadow-2xl z-50">
-              <div className="px-3 py-2 border-b border-zinc-800 mb-1">
-                <p className="text-xs font-bold text-white">{user.name}</p>
-                <p className="text-[11px] text-zinc-400 truncate">{user.email}</p>
+            <>
+              <div
+                className="fixed inset-0 z-40"
+                onClick={() => setUserMenuOpen(false)}
+                aria-hidden="true"
+              />
+              <div className="popover user-popover absolute bottom-full left-0 mb-2 w-full bg-zinc-900 border border-zinc-800 rounded-xl p-2 shadow-2xl z-50">
+                <div className="px-3 py-2 border-b border-zinc-800 mb-1">
+                  <p className="text-xs font-bold text-white">{user.name}</p>
+                  <p className="text-[11px] text-zinc-400 truncate">{user.email}</p>
+                </div>
+                <Link
+                  to={ROUTES.settings}
+                  onClick={() => {
+                    setUserMenuOpen(false);
+                    onCloseMobile();
+                  }}
+                  className="flex items-center gap-2 px-3 py-2 text-xs text-zinc-300 hover:text-white hover:bg-zinc-800 rounded-lg transition-colors"
+                >
+                  <Settings size={14} /> Profile & Settings
+                </Link>
+                <Link
+                  to={ROUTES.administration}
+                  onClick={() => {
+                    setUserMenuOpen(false);
+                    onCloseMobile();
+                  }}
+                  className="flex items-center gap-2 px-3 py-2 text-xs text-zinc-300 hover:text-white hover:bg-zinc-800 rounded-lg transition-colors"
+                >
+                  <Shield size={14} /> Organization Admin
+                </Link>
+                <Link
+                  to={ROUTES.documentation}
+                  onClick={() => {
+                    setUserMenuOpen(false);
+                    onCloseMobile();
+                  }}
+                  className="flex items-center gap-2 px-3 py-2 text-xs text-zinc-300 hover:text-white hover:bg-zinc-800 rounded-lg transition-colors"
+                >
+                  <BookOpen size={14} /> Documentation
+                </Link>
+                <div className="border-t border-zinc-800 my-1" />
+                <button
+                  onClick={handleLogout}
+                  className="flex items-center gap-2 px-3 py-2 text-xs text-red-400 hover:bg-red-500/10 rounded-lg w-full text-left transition-colors"
+                >
+                  <LogOut size={14} /> Sign out
+                </button>
               </div>
-              <Link
-                to={ROUTES.settings}
-                onClick={() => setUserMenuOpen(false)}
-                className="flex items-center gap-2 px-3 py-2 text-xs text-zinc-300 hover:text-white hover:bg-zinc-800 rounded-lg transition-colors"
-              >
-                <Settings size={14} /> Profile & Settings
-              </Link>
-              <Link
-                to={ROUTES.administration}
-                onClick={() => setUserMenuOpen(false)}
-                className="flex items-center gap-2 px-3 py-2 text-xs text-zinc-300 hover:text-white hover:bg-zinc-800 rounded-lg transition-colors"
-              >
-                <Shield size={14} /> Organization Admin
-              </Link>
-              <Link
-                to={ROUTES.documentation}
-                onClick={() => setUserMenuOpen(false)}
-                className="flex items-center gap-2 px-3 py-2 text-xs text-zinc-300 hover:text-white hover:bg-zinc-800 rounded-lg transition-colors"
-              >
-                <BookOpen size={14} /> Documentation
-              </Link>
-              <div className="border-t border-zinc-800 my-1" />
-              <button
-                onClick={handleLogout}
-                className="flex items-center gap-2 px-3 py-2 text-xs text-red-400 hover:bg-red-500/10 rounded-lg w-full text-left transition-colors"
-              >
-                <LogOut size={14} /> Sign out
-              </button>
-            </div>
+            </>
           )}
         </div>
       </div>

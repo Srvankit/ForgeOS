@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Sparkles, ArrowRight, ShieldCheck, Github } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Sparkles, ArrowRight, ArrowLeft, ShieldCheck, Github } from 'lucide-react';
 import { ROUTES } from '../../constants/routes';
 
 export function AuthPage() {
@@ -16,7 +16,7 @@ export function AuthPage() {
     localStorage.removeItem('forgeos.loggedOut');
     localStorage.setItem('forgeos.accessToken', `forge_token_${Date.now()}`);
     localStorage.setItem('forgeos.user', JSON.stringify(userData));
-    navigate(ROUTES.home);
+    navigate(ROUTES.dashboard);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -76,10 +76,16 @@ export function AuthPage() {
 
   return (
     <div className="auth-page">
-      <div className="auth-brand">
-        <img src="/FORGE_OS_FINAL_LOGO.png" alt="ForgeOS" className="w-12 h-12 object-contain" />
-        <p>Forge better software.</p>
+      <div className="mb-4">
+        <Link to={ROUTES.home} className="inline-flex items-center gap-2 text-xs text-slate-400 hover:text-white transition-colors">
+          <ArrowLeft size={14} /> Back to ForgeOS Overview
+        </Link>
       </div>
+
+      <Link to={ROUTES.home} className="auth-brand block hover:opacity-90 transition-opacity">
+        <img src="/forgeos-icon.png" alt="ForgeOS" className="w-11 h-11 rounded-xl object-contain shadow-lg shadow-blue-500/25" />
+        <p>Forge better software.</p>
+      </Link>
 
       <div className="auth-card panel">
         <div className="eyebrow">{isSignUp ? 'Get started' : 'Welcome back'}</div>

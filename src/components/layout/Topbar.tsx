@@ -103,24 +103,36 @@ export function Topbar({
                   {hasUnread ? 'Mark all read' : 'All caught up'}
                 </button>
               </div>
-              <div className="notification">
-                <span className="notification-icon blue">
-                  <Rocket size={14} />
-                </span>
-                <span>
-                  <strong>Deployment completed</strong>
-                  <small>forgeos-web · Production · 8m ago</small>
-                </span>
-              </div>
-              <div className="notification">
-                <span className="notification-icon amber">
-                  <AlertCircle size={14} />
-                </span>
-                <span>
-                  <strong>Build attention needed</strong>
-                  <small>data-pipeline · 42m ago</small>
-                </span>
-              </div>
+              <Link
+                to={ROUTES.deployments}
+                onClick={onToggleNotices}
+                className="notification hover:bg-zinc-800/50 rounded-lg p-2 transition-colors cursor-pointer block"
+              >
+                <div className="flex items-center gap-2.5">
+                  <span className="notification-icon blue flex-shrink-0">
+                    <Rocket size={14} />
+                  </span>
+                  <span>
+                    <strong>Deployment completed</strong>
+                    <small className="block text-zinc-400">forgeos-web · Production · 8m ago</small>
+                  </span>
+                </div>
+              </Link>
+              <Link
+                to={ROUTES.tasks}
+                onClick={onToggleNotices}
+                className="notification hover:bg-zinc-800/50 rounded-lg p-2 transition-colors cursor-pointer block"
+              >
+                <div className="flex items-center gap-2.5">
+                  <span className="notification-icon amber flex-shrink-0">
+                    <AlertCircle size={14} />
+                  </span>
+                  <span>
+                    <strong>Build attention needed</strong>
+                    <small className="block text-zinc-400">data-pipeline · 42m ago</small>
+                  </span>
+                </div>
+              </Link>
             </div>
           )}
         </div>
@@ -130,38 +142,46 @@ export function Topbar({
             className="top-avatar"
             onClick={() => setAccountMenuOpen(!accountMenuOpen)}
             aria-label="Open account menu"
+            aria-expanded={accountMenuOpen}
           >
             {getInitials(user.name)}
           </button>
 
           {accountMenuOpen && (
-            <div className="popover absolute right-0 mt-2 w-56 bg-zinc-900 border border-zinc-800 rounded-xl p-2 shadow-2xl z-50">
-              <div className="px-3 py-2 border-b border-zinc-800 mb-1">
-                <p className="text-xs font-bold text-white">{user.name}</p>
-                <p className="text-[11px] text-zinc-400 truncate">{user.email}</p>
+            <>
+              <div
+                className="fixed inset-0 z-40"
+                onClick={() => setAccountMenuOpen(false)}
+                aria-hidden="true"
+              />
+              <div className="popover absolute right-0 mt-2 w-56 bg-zinc-900 border border-zinc-800 rounded-xl p-2 shadow-2xl z-50">
+                <div className="px-3 py-2 border-b border-zinc-800 mb-1">
+                  <p className="text-xs font-bold text-white">{user.name}</p>
+                  <p className="text-[11px] text-zinc-400 truncate">{user.email}</p>
+                </div>
+                <Link
+                  to={ROUTES.settings}
+                  onClick={() => setAccountMenuOpen(false)}
+                  className="flex items-center gap-2 px-3 py-2 text-xs text-zinc-300 hover:text-white hover:bg-zinc-800 rounded-lg transition-colors"
+                >
+                  <Settings size={14} /> Settings & API Keys
+                </Link>
+                <Link
+                  to={ROUTES.billing}
+                  onClick={() => setAccountMenuOpen(false)}
+                  className="flex items-center gap-2 px-3 py-2 text-xs text-zinc-300 hover:text-white hover:bg-zinc-800 rounded-lg transition-colors"
+                >
+                  <User size={14} /> Billing & Plan
+                </Link>
+                <div className="border-t border-zinc-800 my-1" />
+                <button
+                  onClick={handleLogout}
+                  className="flex items-center gap-2 px-3 py-2 text-xs text-red-400 hover:bg-red-500/10 rounded-lg w-full text-left transition-colors"
+                >
+                  <LogOut size={14} /> Sign out
+                </button>
               </div>
-              <Link
-                to={ROUTES.settings}
-                onClick={() => setAccountMenuOpen(false)}
-                className="flex items-center gap-2 px-3 py-2 text-xs text-zinc-300 hover:text-white hover:bg-zinc-800 rounded-lg transition-colors"
-              >
-                <Settings size={14} /> Settings & API Keys
-              </Link>
-              <Link
-                to={ROUTES.billing}
-                onClick={() => setAccountMenuOpen(false)}
-                className="flex items-center gap-2 px-3 py-2 text-xs text-zinc-300 hover:text-white hover:bg-zinc-800 rounded-lg transition-colors"
-              >
-                <User size={14} /> Billing & Plan
-              </Link>
-              <div className="border-t border-zinc-800 my-1" />
-              <button
-                onClick={handleLogout}
-                className="flex items-center gap-2 px-3 py-2 text-xs text-red-400 hover:bg-red-500/10 rounded-lg w-full text-left transition-colors"
-              >
-                <LogOut size={14} /> Sign out
-              </button>
-            </div>
+            </>
           )}
         </div>
       </div>

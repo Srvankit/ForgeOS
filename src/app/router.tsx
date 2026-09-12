@@ -1,4 +1,4 @@
-import { createBrowserRouter, Navigate } from 'react-router-dom';
+import { createBrowserRouter } from 'react-router-dom';
 
 import { AppLayout } from './layouts/AppLayout';
 import { AuthLayout } from './layouts/AuthLayout';
@@ -7,6 +7,7 @@ import { ProtectedRoute } from './guards/ProtectedRoute';
 import { ROUTES } from '../constants/routes';
 
 import { DashboardPage } from '../features/dashboard/DashboardPage';
+import { LandingPage } from '../features/landing/LandingPage';
 import { AiWorkspacePage } from '../features/ai-workspace/AiWorkspacePage';
 import { ApiStudioPage } from '../features/api-studio/ApiStudioPage';
 import { AuthPage } from '../features/auth/AuthPage';
@@ -27,6 +28,11 @@ import { NotFoundPage } from '../components/feedback/NotFoundPage';
 
 export const router = createBrowserRouter([
   {
+    path: ROUTES.home,
+    element: <LandingPage />,
+  },
+
+  {
     element: <AuthLayout />,
     children: [
       {
@@ -40,17 +46,12 @@ export const router = createBrowserRouter([
     element: <AppLayout />,
     children: [
       {
-        index: true,
+        path: ROUTES.dashboard,
         element: (
           <ProtectedRoute>
             <DashboardPage />
           </ProtectedRoute>
         ),
-      },
-
-      {
-        path: ROUTES.dashboard,
-        element: <Navigate to={ROUTES.home} replace />,
       },
 
       {

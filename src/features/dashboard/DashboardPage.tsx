@@ -32,6 +32,17 @@ import type { DashboardResponse } from '../../services/api/types';
 export function DashboardPage() {
   const { data, isLoading, isError } = useDashboard();
 
+  const user = (() => {
+    try {
+      const stored = localStorage.getItem('forgeos.user');
+      return stored ? JSON.parse(stored) : { name: 'Ankit' };
+    } catch {
+      return { name: 'Ankit' };
+    }
+  })();
+
+  const firstName = user?.name ? user.name.split(' ')[0] : 'Engineer';
+
   if (isLoading) {
     return (
       <>
@@ -94,15 +105,21 @@ export function DashboardPage() {
       <div className="dashboard-grid">
       <div className="welcome-banner panel">
         <div>
-          <span className="banner-kicker">
-            <Sparkles size={14} />
-            Good morning, Maya
-          </span>
+          <div className="flex items-center gap-3 mb-1">
+            <span className="banner-kicker">
+              <Sparkles size={14} className="text-indigo-400" />
+              Good morning, {firstName}
+            </span>
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+              Supabase Connected
+            </span>
+          </div>
 
           <h2>Build with momentum.</h2>
 
           <p>
-            Your engineering workspace is healthy. Here’s what needs your
+            Your engineering workspace is healthy and synced with PostgreSQL. Here’s what needs your
             attention today.
           </p>
 
@@ -119,9 +136,14 @@ export function DashboardPage() {
           </div>
         </div>
 
-        <div className="banner-orbit">
-          <div className="orbit-ring orbit-one" />
-          <div className="orbit-ring orbit-two" />
+        <div className="banner-orbit" aria-hidden="true">
+          <div className="orbit-ring orbit-one">
+            <span className="orbit-satellite" />
+          </div>
+          <div className="orbit-ring orbit-two">
+            <span className="orbit-satellite-purple" />
+          </div>
+          <div className="orbit-ring orbit-three" />
           <div className="orbit-core">
             <Zap size={21} />
           </div>
@@ -136,6 +158,7 @@ export function DashboardPage() {
     change={`${data.metrics.deploymentFrequency.changePercent}%`}
     positive={data.metrics.deploymentFrequency.trend === 'positive'}
     icon={Rocket}
+    to="/deployments"
   />
 
   <Metric
@@ -145,6 +168,7 @@ export function DashboardPage() {
     change={`${data.metrics.cycleTime.changePercent}%`}
     positive={data.metrics.cycleTime.trend === 'positive'}
     icon={Clock3}
+    to="/analytics"
   />
 
   <Metric
@@ -154,6 +178,7 @@ export function DashboardPage() {
     change={`${data.metrics.openTasks.changePercent}%`}
     positive={data.metrics.openTasks.trend === 'positive'}
     icon={ListChecks}
+    to="/tasks"
   />
 
   <Metric
@@ -163,6 +188,7 @@ export function DashboardPage() {
     change={`${data.metrics.aiUtilization.changePercent}%`}
     positive={data.metrics.aiUtilization.trend === 'positive'}
     icon={Sparkles}
+    to="/ai"
   />
 </div>
 
@@ -205,7 +231,7 @@ function ActivityPanel({
 }) {
   return (
     <section className="panel activity-panel">
-      <PanelTitle icon={Activity} title="Recent activity" action="View all" />
+      <PanelTitle icon={Activity} title="Recent activity" action="View all" actionTo="/tasks" />
 
       <div className="activity-list">
         {activity.map((item) => (
@@ -248,6 +274,7 @@ function ProjectPanel({
         icon={BriefcaseBusiness}
         title="Projects"
         action="View all"
+        actionTo="/projects"
       />
 
       <div className="project-list">
@@ -294,6 +321,7 @@ function HealthPanel() {
         icon={ShieldCheck}
         title="System health"
         action="Details"
+        actionTo="/monitoring"
       />
 
       <div className="health-score">
@@ -339,6 +367,7 @@ function AiSummary() {
         icon={Sparkles}
         title="AI workspace"
         action="Open"
+        actionTo="/ai"
       />
 
       <div className="ai-usage">

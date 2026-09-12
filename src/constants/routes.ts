@@ -25,6 +25,10 @@ export const MODULE_PAGE_DESCRIPTION =
 
 export const PAGE_META: Record<string, { title: string; description: string }> = {
   [ROUTES.home]: {
+    title: 'ForgeOS | The Autonomous Cloud Engineering Platform',
+    description: 'Build, deploy, and scale microservices with AI orchestrators and cloud Supabase backend.',
+  },
+  [ROUTES.dashboard]: {
     title: 'Dashboard',
     description: 'Your engineering command center for the Velorix product team.',
   },

@@ -31,7 +31,7 @@ export type NavGroup = {
 };
 
 export const navGroups: NavGroup[] = [
-  { label: 'Overview', items: [{ label: 'Dashboard', icon: LayoutDashboard, path: ROUTES.home }] },
+  { label: 'Overview', items: [{ label: 'Dashboard', icon: LayoutDashboard, path: ROUTES.dashboard }] },
   {
     label: 'Build',
     items: [
@@ -69,5 +69,5 @@ export const commandItems: NavItemConfig[] = [
 ];
 
 export function isNavItemActive(pathname: string, path: string) {
-  return pathname === path || (path !== ROUTES.home && pathname.startsWith(path));
+  return pathname === path || (path !== ROUTES.home && path !== ROUTES.dashboard && pathname.startsWith(path));
 }

@@ -1,25 +1,91 @@
-﻿@tailwind base;
+@tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+/* ==========================================================================
+   Exact Neon.com Typography (@font-face from Neon's CDN assets)
+   ========================================================================== */
+@font-face {
+  font-family: 'ES Build';
+  src: url('/fonts/ESBuild_Medium.woff2') format('woff2');
+  font-weight: 400 750;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Inter';
+  src: url('/fonts/Inter_Variable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Geist Mono';
+  src: url('/fonts/GeistMono_Variable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
-  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  color: #e7edf7;
-  background: #070a10;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  color: #f1f5f9;
+  background: #06080b;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
-  --bg: #070a10;
-  --panel: #0c111a;
-  --panel-raised: #101720;
-  --panel-soft: #141c27;
-  --border: #1d2835;
-  --border-light: #253343;
-  --text: #e7edf7;
-  --muted: #8491a3;
-  --faint: #5c6979;
-  --blue: #3d82f6;
-  --blue-bright: #5b9aff;
-  --green: #42c88a;
-  --amber: #e0a24b;
-  --red: #ec6b77;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+
+  /* Theme Surfaces */
+  --bg: #06080b;
+  --bg-subtle: #0b0e14;
+  --panel: #0d1117;
+  --panel-raised: #121720;
+  --panel-soft: #171d29;
+  --panel-glass: rgba(13, 17, 23, 0.78);
+  --panel-glass-hover: rgba(18, 23, 32, 0.9);
+
+  /* Borders */
+  --border: rgba(255, 255, 255, 0.08);
+  --border-light: rgba(255, 255, 255, 0.12);
+  --border-subtle: rgba(255, 255, 255, 0.04);
+  --border-glow: rgba(0, 229, 153, 0.35);
+
+  /* Neon Brand Accents */
+  --neon-green: #00e599;
+  --neon-emerald: #00e699;
+  --neon-cyan: #00f0ff;
+  --neon-glow: rgba(0, 229, 153, 0.35);
+
+  /* Typography (Exact Neon.com System) */
+  --font-display: 'ES Build', 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-body: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: 'Geist Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --text: #f8fafc;
+  --text-secondary: #cbd5e1;
+  --muted: #94a3b8;
+  --faint: #64748b;
+
+  /* Accents & Brand */
+  --primary: #00e599;
+  --primary-light: #34d59a;
+  --primary-glow: rgba(0, 229, 153, 0.3);
+  --blue: #3b82f6;
+  --blue-bright: #60a5fa;
+  --purple: #a855f7;
+  --emerald: #00e599;
+  --green: #00e599;
+  --amber: #f59e0b;
+  --red: #f43f5e;
+  --rose: #f43f5e;
+
+  /* Elevation Shadows */
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.6);
+  --shadow-glow: 0 0 25px rgba(0, 229, 153, 0.25);
+  --shadow-glow-emerald: 0 0 25px rgba(0, 229, 153, 0.25);
 }

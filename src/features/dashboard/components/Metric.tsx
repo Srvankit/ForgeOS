@@ -1,4 +1,5 @@
 import { ArrowDownRight, ArrowUpRight, type LucideIcon } from 'lucide-react';
+import { Link } from 'react-router-dom';
 
 export function Metric({
   label,
@@ -7,6 +8,7 @@ export function Metric({
   change,
   positive,
   icon: Icon,
+  to,
 }: {
   label: string;
   value: string;
@@ -14,9 +16,10 @@ export function Metric({
   change: string;
   positive: boolean;
   icon: LucideIcon;
+  to?: string;
 }) {
-  return (
-    <div className="metric-card panel">
+  const content = (
+    <>
       <div className="metric-top">
         <span className="metric-icon">
           <Icon size={16} />
@@ -43,6 +46,16 @@ export function Metric({
         <i />
         <i />
       </div>
-    </div>
+    </>
   );
+
+  if (to) {
+    return (
+      <Link to={to} className="metric-card panel block group hover:border-indigo-500/40 transition-all">
+        {content}
+      </Link>
+    );
+  }
+
+  return <div className="metric-card panel">{content}</div>;
 }
