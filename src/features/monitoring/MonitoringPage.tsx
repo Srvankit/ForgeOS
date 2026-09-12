@@ -3,8 +3,10 @@ import { ShieldAlert, Cpu, HardDrive, Zap, Server, Check, Radio } from 'lucide-r
 import { PageHeader } from '../../components/layout/PageHeader';
 import { monitoringApi } from '../../services/api/client';
 import type { SystemTelemetry } from '../../services/api/types';
+import { useWorkspace } from '../../context/WorkspaceContext';
 
 export function MonitoringPage() {
+  const { activeWorkspaceId } = useWorkspace();
   const [data, setData] = useState<SystemTelemetry | null>(null);
   const [loading, setLoading] = useState(true);
   const [liveStream, setLiveStream] = useState(true);
@@ -12,11 +14,12 @@ export function MonitoringPage() {
   const [lastRefreshed, setLastRefreshed] = useState<string>('Just now');
 
   useEffect(() => {
-    monitoringApi.getMonitoring('ws-1').then((res) => {
+    if (!activeWorkspaceId) return;
+    monitoringApi.getMonitoring(activeWorkspaceId).then((res) => {
       setData(res);
       setLoading(false);
     });
-  }, []);
+  }, [activeWorkspaceId]);
 
   // Live telemetry pulse simulation
   useEffect(() => {

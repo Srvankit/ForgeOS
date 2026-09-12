@@ -10,13 +10,21 @@ import com.velorix.forgeos.shared.api.ApiVersions;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.beans.factory.annotation.Qualifier;
+
+import java.io.IOException;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 
 @RestController
 @RequestMapping(ApiVersions.V1 + "/auth/oauth")
@@ -27,6 +35,7 @@ public class OAuthController {
     private final OAuthAuthorizationClient githubClient;
     private final OAuthLoginStateService stateService;
     private final OAuthAuthenticationService authenticationService;
+    private final ForgeOsProperties properties;
 
     public OAuthController(
             @Qualifier("googleOAuthAuthorizationClient")
@@ -35,12 +44,14 @@ public class OAuthController {
             @Qualifier("githubOAuthAuthorizationClient")
             OAuthAuthorizationClient githubClient,
             OAuthLoginStateService stateService,
-            OAuthAuthenticationService authenticationService
+            OAuthAuthenticationService authenticationService,
+            ForgeOsProperties properties
     ) {
         this.googleClient = googleClient;
         this.githubClient = githubClient;
         this.stateService = stateService;
         this.authenticationService = authenticationService;
+        this.properties = properties;
     }
 
     @GetMapping("/google")
@@ -65,47 +76,67 @@ public class OAuthController {
         return githubClient.buildAuthorizationUrl(state);
     }
 
-    @GetMapping("/callback")
+    @GetMapping({"/callback", "/google/callback", "/github/callback"})
     @SecurityRequirements
-    @ResponseStatus(HttpStatus.OK)
     @Operation(summary = "Complete OAuth callback")
-    public OAuthCallbackResponse callback(
-            @RequestParam String code,
-            @RequestParam String state
-    ) {
-        String provider = stateService.consume(state);
-
-        OAuthAuthorizationClient client;
-
-        if ("google".equals(provider)) {
-            client = googleClient;
-        } else if ("github".equals(provider)) {
-            client = githubClient;
-        } else {
-            throw new IllegalArgumentException("Unsupported OAuth provider.");
+    public ResponseEntity<?> callback(
+            @RequestParam(required = false) String code,
+            @RequestParam(required = false) String state,
+            @RequestParam(required = false) String error,
+            HttpServletRequest request,
+            HttpServletResponse response
+    ) throws IOException {
+        String frontendBase = properties.getFrontendUrl();
+        if (frontendBase == null || frontendBase.isBlank()) {
+            frontendBase = "http://localhost:5173";
         }
 
-        if (!client.isConfigured()) {
-            throw new IllegalStateException(
-                    "OAuth provider is not configured."
-            );
+        if (error != null && !error.isBlank()) {
+            String redirectUrl = frontendBase + "/auth/callback?error=" + URLEncoder.encode(error, StandardCharsets.UTF_8);
+            return ResponseEntity.status(HttpStatus.FOUND).location(URI.create(redirectUrl)).build();
         }
 
-        OAuthUserProfile profile =
-                client.exchangeCodeForUser(code);
+        if (code == null || state == null) {
+            String redirectUrl = frontendBase + "/auth/callback?error=" + URLEncoder.encode("Missing OAuth code or state parameter", StandardCharsets.UTF_8);
+            return ResponseEntity.status(HttpStatus.FOUND).location(URI.create(redirectUrl)).build();
+        }
 
-        ExternalIdentityProvider identityProvider =
-                "google".equals(provider)
-                        ? ExternalIdentityProvider.GOOGLE
-                        : ExternalIdentityProvider.GITHUB;
+        try {
+            String provider = stateService.consume(state);
 
-        String ticket =
-                authenticationService.authenticate(
-                        identityProvider,
-                        profile
-                );
+            OAuthAuthorizationClient client;
+            if ("google".equals(provider)) {
+                client = googleClient;
+            } else if ("github".equals(provider)) {
+                client = githubClient;
+            } else {
+                throw new IllegalArgumentException("Unsupported OAuth provider.");
+            }
 
-        return new OAuthCallbackResponse(ticket);
+            if (!client.isConfigured()) {
+                throw new IllegalStateException("OAuth provider is not configured.");
+            }
+
+            OAuthUserProfile profile = client.exchangeCodeForUser(code);
+
+            ExternalIdentityProvider identityProvider = "google".equals(provider)
+                    ? ExternalIdentityProvider.GOOGLE
+                    : ExternalIdentityProvider.GITHUB;
+
+            String ticket = authenticationService.authenticate(identityProvider, profile);
+
+            // Check if client expects JSON or browser redirect
+            String accept = request.getHeader(HttpHeaders.ACCEPT);
+            if (accept != null && accept.contains("application/json") && !accept.contains("text/html")) {
+                return ResponseEntity.ok(new OAuthCallbackResponse(ticket));
+            }
+
+            String targetUrl = frontendBase + "/auth/callback?ticket=" + URLEncoder.encode(ticket, StandardCharsets.UTF_8);
+            return ResponseEntity.status(HttpStatus.FOUND).location(URI.create(targetUrl)).build();
+        } catch (Exception ex) {
+            String targetUrl = frontendBase + "/auth/callback?error=" + URLEncoder.encode(ex.getMessage() != null ? ex.getMessage() : "OAuth authentication failed", StandardCharsets.UTF_8);
+            return ResponseEntity.status(HttpStatus.FOUND).location(URI.create(targetUrl)).build();
+        }
     }
 
     private void ensureConfigured(

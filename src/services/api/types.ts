@@ -186,3 +186,36 @@ export interface AdminSummary {
   members: WorkspaceMember[];
   auditLogs: AuditLog[];
 }
+
+export interface AuthUserSummary {
+  id: string;
+  email: string;
+  displayName: string;
+}
+
+export interface AuthResponse {
+  accessToken: string;
+  refreshToken: string;
+  tokenType: string;
+  expiresIn: number;
+  user: AuthUserSummary;
+}
+
+export interface AiChatMessagePayload {
+  sender: string;
+  content: string;
+}
+
+export interface AiChatRequest {
+  prompt: string;
+  model?: string;
+  history?: AiChatMessagePayload[];
+}
+
+export interface AiChatResponse {
+  text: string;
+  recommendations: string[];
+  tokensUsed: number;
+  model: string;
+  timestamp: string;
+}

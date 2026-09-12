@@ -3,8 +3,10 @@ import { Users, UserPlus, ScrollText, X, Trash2, CheckCircle2 } from 'lucide-rea
 import { PageHeader } from '../../components/layout/PageHeader';
 import { adminApi } from '../../services/api/client';
 import type { AdminSummary } from '../../services/api/types';
+import { useWorkspace } from '../../context/WorkspaceContext';
 
 export function AdministrationPage() {
+  const { activeWorkspaceId } = useWorkspace();
   const [data, setData] = useState<AdminSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [showInviteModal, setShowInviteModal] = useState(false);
@@ -14,11 +16,12 @@ export function AdministrationPage() {
   const [toastNotice, setToastNotice] = useState<string | null>(null);
 
   useEffect(() => {
-    adminApi.getAdmin('ws-1').then((res) => {
+    if (!activeWorkspaceId) return;
+    adminApi.getAdmin(activeWorkspaceId).then((res) => {
       setData(res);
       setLoading(false);
     });
-  }, []);
+  }, [activeWorkspaceId]);
 
   const handleInvite = (e: React.FormEvent) => {
     e.preventDefault();

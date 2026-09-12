@@ -3,8 +3,10 @@ import { CreditCard, Download, Check, Sparkles, X, CheckCircle2 } from 'lucide-r
 import { PageHeader } from '../../components/layout/PageHeader';
 import { billingApi } from '../../services/api/client';
 import type { BillingDetails } from '../../services/api/types';
+import { useWorkspace } from '../../context/WorkspaceContext';
 
 export function BillingPage() {
+  const { activeWorkspaceId } = useWorkspace();
   const [data, setData] = useState<BillingDetails | null>(null);
   const [loading, setLoading] = useState(true);
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
@@ -12,11 +14,12 @@ export function BillingPage() {
   const [toastNotice, setToastNotice] = useState<string | null>(null);
 
   useEffect(() => {
-    billingApi.getBilling('ws-1').then((res) => {
+    if (!activeWorkspaceId) return;
+    billingApi.getBilling(activeWorkspaceId).then((res) => {
       setData(res);
       setLoading(false);
     });
-  }, []);
+  }, [activeWorkspaceId]);
 
   const handleDownloadInvoice = (invId: string) => {
     setToastNotice(`Downloading PDF receipt for invoice ${invId}...`);

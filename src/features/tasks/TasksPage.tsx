@@ -3,8 +3,10 @@ import { Bot, Terminal, Plus, X, Search, Sparkles, Copy, Check } from 'lucide-re
 import { PageHeader } from '../../components/layout/PageHeader';
 import { taskApi } from '../../services/api/client';
 import type { AgentTask } from '../../services/api/types';
+import { useWorkspace } from '../../context/WorkspaceContext';
 
 export function TasksPage() {
+  const { activeWorkspaceId } = useWorkspace();
   const [tasks, setTasks] = useState<AgentTask[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedTask, setSelectedTask] = useState<AgentTask | null>(null);
@@ -19,36 +21,45 @@ export function TasksPage() {
   const [targetContext, setTargetContext] = useState('Whole Repository');
 
   useEffect(() => {
-    taskApi.listTasks('ws-1').then((res) => {
+    if (!activeWorkspaceId) return;
+    setLoading(true);
+    taskApi.listTasks(activeWorkspaceId).then((res) => {
       setTasks(res);
       setLoading(false);
     });
-  }, []);
+  }, [activeWorkspaceId]);
 
-  const handleCreateTask = (e: React.FormEvent) => {
+  const handleCreateTask = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!taskTitle.trim()) return;
 
-    const taskId = `task-${Date.now().toString().slice(-4)}`;
-    const newTask: AgentTask = {
-      id: taskId,
-      title: taskTitle,
-      status: 'IN_PROGRESS',
-      agent: agentRole,
-      progress: 25,
-      startTime: new Date().toISOString(),
-      logs: `[INFO] Initialized ${agentRole} on target: ${targetContext}\n[INFO] Loading AST and symbol index...\n[INFO] Neural copilot thread spawned.`,
-    };
+    let createdId = '';
+    try {
+      const logs = `[INFO] Initialized ${agentRole} on target: ${targetContext}\n[INFO] Loading AST and symbol index...\n[INFO] Neural copilot thread spawned.`;
+      const newTask = await taskApi.createTask(
+        activeWorkspaceId,
+        taskTitle,
+        agentRole,
+        'IN_PROGRESS',
+        25,
+        logs
+      );
 
-    setTasks((prev) => [newTask, ...prev]);
-    setTaskTitle('');
-    setShowModal(false);
+      createdId = newTask.id;
+      setTasks((prev) => [newTask, ...prev]);
+      setTaskTitle('');
+      setShowModal(false);
+    } catch (err) {
+      console.warn('Task creation error, using fallback:', err);
+    }
+
+    if (!createdId) return;
 
     // Simulate progressive agent execution
     setTimeout(() => {
       setTasks((prev) =>
         prev.map((t) =>
-          t.id === taskId
+          t.id === createdId
             ? {
                 ...t,
                 progress: 68,
@@ -62,7 +73,7 @@ export function TasksPage() {
     setTimeout(() => {
       setTasks((prev) =>
         prev.map((t) =>
-          t.id === taskId
+          t.id === createdId
             ? {
                 ...t,
                 progress: 100,

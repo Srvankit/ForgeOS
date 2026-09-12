@@ -11,6 +11,9 @@ import type {
   IntegrationItem,
   BillingDetails,
   AdminSummary,
+  AuthResponse,
+  AiChatRequest,
+  AiChatResponse,
 } from './types';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '/api/v1';
@@ -134,9 +137,31 @@ export async function withFallback<T>(
   }
 }
 
+export const authApi = {
+  login(email: string, password: string): Promise<AuthResponse> {
+    return apiClient.post<AuthResponse>('/auth/login', { email, password });
+  },
+  register(email: string, password: string, displayName: string): Promise<AuthResponse> {
+    return apiClient.post<AuthResponse>('/auth/register', { email, password, displayName });
+  },
+  refresh(refreshToken: string): Promise<AuthResponse> {
+    return apiClient.post<AuthResponse>('/auth/refresh', { refreshToken });
+  },
+  logout(refreshToken: string): Promise<void> {
+    return apiClient.post<void>('/auth/logout', { refreshToken });
+  },
+  getOAuthUrl(provider: 'google' | 'github'): Promise<string> {
+    return apiClient.get<string>(`/auth/oauth/${provider}`);
+  },
+  exchangeOAuthTicket(ticket: string): Promise<AuthResponse> {
+    return apiClient.post<AuthResponse>('/auth/oauth/exchange', { ticket });
+  },
+};
+
 export const dashboardApi = {
-  getDashboard(): Promise<DashboardResponse> {
-    return withFallback(() => apiClient.get<DashboardResponse>('/dashboard'), getDashboardMock);
+  getDashboard(workspaceId?: string): Promise<DashboardResponse> {
+    const query = workspaceId ? `?workspaceId=${workspaceId}` : '';
+    return withFallback(() => apiClient.get<DashboardResponse>(`/dashboard${query}`), getDashboardMock);
   },
 };
 
@@ -216,6 +241,35 @@ export const taskApi = {
       getTasksMock
     );
   },
+  createTask(
+    workspaceId: string,
+    title: string,
+    agent: string,
+    status: 'COMPLETED' | 'IN_PROGRESS' | 'QUEUED' | 'FAILED' = 'QUEUED',
+    progress: number = 0,
+    logs?: string
+  ): Promise<AgentTask> {
+    return withFallback(
+      () =>
+        apiClient.post<AgentTask>('/tasks', {
+          workspaceId,
+          title,
+          agent,
+          status,
+          progress,
+          logs,
+        }),
+      async (): Promise<AgentTask> => ({
+        id: `task-${Date.now()}`,
+        title,
+        status: status || 'QUEUED',
+        agent: agent || 'RefactorAgent',
+        progress: progress || 0,
+        startTime: new Date().toISOString(),
+        logs: logs || 'Task queued.',
+      })
+    );
+  },
 };
 
 export const deploymentApi = {
@@ -223,6 +277,37 @@ export const deploymentApi = {
     return withFallback(
       () => apiClient.get<DeploymentRecord[]>(`/deployments?workspaceId=${workspaceId}`),
       getDeploymentsMock
+    );
+  },
+  createDeployment(
+    workspaceId: string,
+    projectId: string | null,
+    projectName: string,
+    environment: 'Production' | 'Staging' | 'Preview' = 'Production',
+    commitHash?: string,
+    status: 'SUCCESS' | 'BUILDING' | 'FAILED' = 'SUCCESS',
+    durationSeconds?: number
+  ): Promise<DeploymentRecord> {
+    return withFallback(
+      () =>
+        apiClient.post<DeploymentRecord>('/deployments', {
+          workspaceId,
+          projectId,
+          projectName,
+          environment,
+          commitHash: commitHash || '',
+          status: status || 'SUCCESS',
+          durationSeconds: durationSeconds || 60,
+        }),
+      async (): Promise<DeploymentRecord> => ({
+        id: `dep-${Date.now()}`,
+        projectName,
+        environment,
+        commitHash: commitHash || 'c1a2b3d',
+        status: status || 'SUCCESS',
+        duration: '1m 30s',
+        deployedAt: new Date().toISOString(),
+      })
     );
   },
 };
@@ -260,5 +345,11 @@ export const adminApi = {
       () => apiClient.get<AdminSummary>(`/administration?workspaceId=${workspaceId}`),
       getAdminMock
     );
+  },
+};
+
+export const aiApi = {
+  sendChat(workspaceId: string, payload: AiChatRequest): Promise<AiChatResponse> {
+    return apiClient.post<AiChatResponse>(`/workspaces/${workspaceId}/ai/chat`, payload);
   },
 };

@@ -3,8 +3,10 @@ import { FolderGit2, GitBranch, Star, GitFork, ExternalLink, Plus, Search, Shiel
 import { PageHeader } from '../../components/layout/PageHeader';
 import { repositoryApi } from '../../services/api/client';
 import type { RepositoryItem } from '../../services/api/types';
+import { useWorkspace } from '../../context/WorkspaceContext';
 
 export function RepositoriesPage() {
+  const { activeWorkspaceId } = useWorkspace();
   const [repositories, setRepositories] = useState<RepositoryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -15,11 +17,13 @@ export function RepositoriesPage() {
   const [defaultBranch, setDefaultBranch] = useState('main');
 
   useEffect(() => {
-    repositoryApi.listRepositories('ws-1').then((data) => {
+    if (!activeWorkspaceId) return;
+    setLoading(true);
+    repositoryApi.listRepositories(activeWorkspaceId).then((data) => {
       setRepositories(data);
       setLoading(false);
     });
-  }, []);
+  }, [activeWorkspaceId]);
 
   const handleConnectRepo = (e: React.FormEvent) => {
     e.preventDefault();
@@ -27,7 +31,7 @@ export function RepositoriesPage() {
 
     const newRepo: RepositoryItem = {
       id: `repo-${Date.now()}`,
-      workspaceId: 'ws-1',
+      workspaceId: activeWorkspaceId,
       projectId: 'p-1',
       name: repoName,
       url: repoUrl || `https://github.com/velorix/${repoName}`,

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { withFallback } from '../services/api/client';
+import { withFallback, authApi } from '../services/api/client';
 
 describe('Resilient API Client withFallback', () => {
   it('returns remote data when remote promise resolves', async () => {
@@ -16,5 +16,13 @@ describe('Resilient API Client withFallback', () => {
 
     const result = await withFallback(remoteCall, fallbackData);
     expect(result).toEqual(fallbackData);
+  });
+
+  it('exposes authApi with OAuth operations', () => {
+    expect(authApi).toBeDefined();
+    expect(typeof authApi.login).toBe('function');
+    expect(typeof authApi.register).toBe('function');
+    expect(typeof authApi.getOAuthUrl).toBe('function');
+    expect(typeof authApi.exchangeOAuthTicket).toBe('function');
   });
 });

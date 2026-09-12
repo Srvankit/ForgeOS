@@ -78,10 +78,50 @@ class AuditRecordEntity {
     void setMetadata(Map<String, Object> metadata) {
         this.metadata = metadata;
     }
+
+    public UUID getId() {
+        return id;
+    }
+
+    public UUID getActorId() {
+        return actorId;
+    }
+
+    public UUID getWorkspaceId() {
+        return workspaceId;
+    }
+
+    public String getAction() {
+        return action;
+    }
+
+    public String getResourceType() {
+        return resourceType;
+    }
+
+    public String getResourceId() {
+        return resourceId;
+    }
+
+    public String getCorrelationId() {
+        return correlationId;
+    }
+
+    public Map<String, Object> getMetadata() {
+        return metadata;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
 }
 
 @Repository
 interface AuditRecordJpaRepository extends JpaRepository<AuditRecordEntity, UUID> {
+    java.util.List<AuditRecordEntity> findByWorkspaceIdOrderByCreatedAtDesc(
+            UUID workspaceId,
+            org.springframework.data.domain.Pageable pageable
+    );
 }
 
 @Service
@@ -91,6 +131,34 @@ public class AuditService {
 
     public AuditService(AuditRecordJpaRepository repository) {
         this.repository = repository;
+    }
+
+    public record AuditLogEntry(
+            UUID id,
+            UUID actorId,
+            UUID workspaceId,
+            String action,
+            String resourceType,
+            String resourceId,
+            Map<String, Object> metadata,
+            Instant createdAt
+    ) {}
+
+    @Transactional(readOnly = true)
+    public java.util.List<AuditLogEntry> findRecentByWorkspace(UUID workspaceId, int limit) {
+        return repository.findByWorkspaceIdOrderByCreatedAtDesc(
+                workspaceId,
+                org.springframework.data.domain.PageRequest.of(0, limit)
+        ).stream().map(e -> new AuditLogEntry(
+                e.getId(),
+                e.getActorId(),
+                e.getWorkspaceId(),
+                e.getAction(),
+                e.getResourceType(),
+                e.getResourceId(),
+                e.getMetadata(),
+                e.getCreatedAt()
+        )).toList();
     }
 
     @Transactional

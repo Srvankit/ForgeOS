@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { isNavItemActive, navGroups } from '../../constants/navigation';
 import { ROUTES } from '../../constants/routes';
 import { NavItem } from './NavItem';
+import { useWorkspace } from '../../context/WorkspaceContext';
 
 type SidebarProps = {
   collapsed: boolean;
@@ -23,8 +24,8 @@ export function Sidebar({
   onToggleWorkspace,
 }: SidebarProps) {
   const navigate = useNavigate();
+  const { workspaces, activeWorkspace, setActiveWorkspaceId } = useWorkspace();
   const [userMenuOpen, setUserMenuOpen] = useState(false);
-  const [activeWorkspace, setActiveWorkspace] = useState({ name: 'Velorix', mark: 'V', role: 'Product Engineering' });
   const [user, setUser] = useState({ name: 'Maya Chen', role: 'Admin', email: 'maya@velorix.com' });
 
   useEffect(() => {
@@ -45,10 +46,8 @@ export function Sidebar({
     navigate(ROUTES.signIn);
   };
 
-  const selectWorkspace = (name: string, mark: string, role: string) => {
-    setActiveWorkspace({ name, mark, role });
-    onToggleWorkspace();
-  };
+  const wsName = activeWorkspace?.name || 'Workspace';
+  const wsMark = wsName[0].toUpperCase();
 
   const getInitials = (name: string) => {
     return name
@@ -77,10 +76,10 @@ export function Sidebar({
 
       <div className="workspace-wrap relative">
         <button className="workspace-switcher" onClick={onToggleWorkspace} aria-expanded={workspaceOpen}>
-          <span className="workspace-mark">{activeWorkspace.mark}</span>
+          <span className="workspace-mark">{wsMark}</span>
           <span className="workspace-details">
-            <strong>{activeWorkspace.name}</strong>
-            <small>{activeWorkspace.role}</small>
+            <strong>{wsName}</strong>
+            <small>Production Workspace</small>
           </span>
           <ChevronDown size={15} className="muted-icon" />
         </button>
@@ -94,39 +93,23 @@ export function Sidebar({
             />
             <div className="popover workspace-popover relative z-50">
               <div className="popover-label">Your workspaces</div>
-              <button
-                className={`workspace-option ${activeWorkspace.name === 'Velorix' ? 'selected' : ''}`}
-                onClick={() => selectWorkspace('Velorix', 'V', 'Product Engineering')}
-              >
-                <span className="workspace-mark">V</span>
-                <span>
-                  <strong>Velorix</strong>
-                  <small>Product Engineering</small>
-                </span>
-                {activeWorkspace.name === 'Velorix' && <Check size={15} className="check text-indigo-400" />}
-              </button>
-              <button
-                className={`workspace-option ${activeWorkspace.name === 'Atlas Labs' ? 'selected' : ''}`}
-                onClick={() => selectWorkspace('Atlas Labs', 'A', 'Engineering')}
-              >
-                <span className="workspace-mark purple">A</span>
-                <span>
-                  <strong>Atlas Labs</strong>
-                  <small>Engineering</small>
-                </span>
-                {activeWorkspace.name === 'Atlas Labs' && <Check size={15} className="check text-indigo-400" />}
-              </button>
-              <button
-                className={`workspace-option ${activeWorkspace.name === 'Northstar' ? 'selected' : ''}`}
-                onClick={() => selectWorkspace('Northstar', 'N', 'Product')}
-              >
-                <span className="workspace-mark orange">N</span>
-                <span>
-                  <strong>Northstar</strong>
-                  <small>Product</small>
-                </span>
-                {activeWorkspace.name === 'Northstar' && <Check size={15} className="check text-indigo-400" />}
-              </button>
+              {workspaces.map((ws) => (
+                <button
+                  key={ws.id}
+                  className={`workspace-option ${activeWorkspace?.id === ws.id ? 'selected' : ''}`}
+                  onClick={() => {
+                    setActiveWorkspaceId(ws.id);
+                    onToggleWorkspace();
+                  }}
+                >
+                  <span className="workspace-mark">{ws.name[0].toUpperCase()}</span>
+                  <span>
+                    <strong>{ws.name}</strong>
+                    <small>{ws.slug}</small>
+                  </span>
+                  {activeWorkspace?.id === ws.id && <Check size={15} className="check text-indigo-400" />}
+                </button>
+              ))}
               <div className="popover-divider" />
               <button
                 className="popover-action"

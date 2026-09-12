@@ -5,10 +5,15 @@ import { Sidebar } from '../../components/layout/Sidebar';
 import { Topbar } from '../../components/layout/Topbar';
 import { CommandPalette } from '../../features/shell/CommandPalette';
 import { getPageMeta, ROUTES } from '../../constants/routes';
+import { useWorkspaceEvents } from '../../features/shared/hooks/useWorkspaceEvents';
+import { useWorkspace } from '../../context/WorkspaceContext';
 
 export function AppLayout() {
   const location = useLocation();
   const navigate = useNavigate();
+  const { activeWorkspaceId } = useWorkspace();
+
+  useWorkspaceEvents(activeWorkspaceId);
 
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);

@@ -3,17 +3,20 @@ import { BarChart3, TrendingUp, Clock, AlertTriangle, Zap, CheckCircle2, Award }
 import { PageHeader } from '../../components/layout/PageHeader';
 import { analyticsApi } from '../../services/api/client';
 import type { AnalyticsSummary } from '../../services/api/types';
+import { useWorkspace } from '../../context/WorkspaceContext';
 
 export function AnalyticsPage() {
+  const { activeWorkspaceId } = useWorkspace();
   const [data, setData] = useState<AnalyticsSummary | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    analyticsApi.getAnalytics('ws-1').then((res) => {
+    if (!activeWorkspaceId) return;
+    analyticsApi.getAnalytics(activeWorkspaceId).then((res) => {
       setData(res);
       setLoading(false);
     });
-  }, []);
+  }, [activeWorkspaceId]);
 
   if (loading || !data) {
     return <div className="panel p-8 text-center text-zinc-400">Loading engineering analytics...</div>;

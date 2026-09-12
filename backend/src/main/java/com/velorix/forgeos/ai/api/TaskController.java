@@ -1,10 +1,13 @@
 package com.velorix.forgeos.ai.api;
 
+import com.velorix.forgeos.ai.application.AgentTaskApplicationService;
+import com.velorix.forgeos.ai.domain.TaskStatus;
 import com.velorix.forgeos.shared.api.ApiVersions;
 import com.velorix.forgeos.shared.security.AuthenticatedUser;
 import com.velorix.forgeos.workspace.application.WorkspaceAccessService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
@@ -18,9 +21,14 @@ import java.util.UUID;
 public class TaskController {
 
     private final WorkspaceAccessService workspaceAccessService;
+    private final AgentTaskApplicationService agentTaskApplicationService;
 
-    public TaskController(WorkspaceAccessService workspaceAccessService) {
+    public TaskController(
+            WorkspaceAccessService workspaceAccessService,
+            AgentTaskApplicationService agentTaskApplicationService
+    ) {
         this.workspaceAccessService = workspaceAccessService;
+        this.agentTaskApplicationService = agentTaskApplicationService;
     }
 
     public record AgentTask(
@@ -31,6 +39,27 @@ public class TaskController {
             int progress,
             Instant startTime,
             String logs
+    ) {
+        public static AgentTask from(com.velorix.forgeos.ai.domain.AgentTask t) {
+            return new AgentTask(
+                    t.getId().toString(),
+                    t.getTitle(),
+                    t.getStatus().name(),
+                    t.getAgent(),
+                    t.getProgress(),
+                    t.getStartTime(),
+                    t.getLogs() != null ? t.getLogs() : ""
+            );
+        }
+    }
+
+    public record CreateTaskRequest(
+            UUID workspaceId,
+            String title,
+            String agent,
+            String status,
+            Integer progress,
+            String logs
     ) {}
 
     @GetMapping
@@ -40,10 +69,35 @@ public class TaskController {
             @RequestParam UUID workspaceId
     ) {
         workspaceAccessService.requireMembership(user, workspaceId);
-        return List.of(
-                new AgentTask("task-101", "Refactor Auth Middleware to Spring Security 6", "COMPLETED", "RefactorAgent", 100, Instant.now().minusSeconds(3600), "[INFO] Parsed SecurityConfig.java\n[INFO] Generated updated OAuth parameters\n[SUCCESS] Build passed!"),
-                new AgentTask("task-102", "Generate OpenAPI Spec for Integration API", "IN_PROGRESS", "DocAgent", 65, Instant.now().minusSeconds(600), "[INFO] Scanning routes...\n[INFO] 12 endpoints identified"),
-                new AgentTask("task-103", "Run Security Vulnerability Scan", "QUEUED", "SecurityAgent", 0, Instant.now(), "Pending worker allocation...")
+        return agentTaskApplicationService.listByWorkspace(workspaceId)
+                .stream()
+                .map(AgentTask::from)
+                .toList();
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Create an AI background task")
+    public AgentTask createTask(
+            @AuthenticationPrincipal AuthenticatedUser user,
+            @RequestBody CreateTaskRequest req
+    ) {
+        workspaceAccessService.requireMembership(user, req.workspaceId());
+        TaskStatus status;
+        try {
+            status = req.status() != null ? TaskStatus.valueOf(req.status().toUpperCase()) : TaskStatus.QUEUED;
+        } catch (IllegalArgumentException e) {
+            status = TaskStatus.QUEUED;
+        }
+
+        com.velorix.forgeos.ai.domain.AgentTask created = agentTaskApplicationService.createTask(
+                req.workspaceId(),
+                req.title(),
+                req.agent(),
+                status,
+                req.progress() != null ? req.progress() : 0,
+                req.logs() != null ? req.logs() : "Task initialized."
         );
+        return AgentTask.from(created);
     }
 }

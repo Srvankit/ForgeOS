@@ -11,6 +11,7 @@ import { LandingPage } from '../features/landing/LandingPage';
 import { AiWorkspacePage } from '../features/ai-workspace/AiWorkspacePage';
 import { ApiStudioPage } from '../features/api-studio/ApiStudioPage';
 import { AuthPage } from '../features/auth/AuthPage';
+import { AuthCallbackPage } from '../features/auth/AuthCallbackPage';
 import { WorkspacesPage } from '../features/workspaces/WorkspacesPage';
 import { ProjectsPage } from '../features/projects/ProjectsPage';
 import { ProjectDetailPage } from '../features/projects/ProjectDetailPage';
@@ -38,6 +39,10 @@ export const router = createBrowserRouter([
       {
         path: ROUTES.signIn,
         element: <AuthPage />,
+      },
+      {
+        path: ROUTES.authCallback,
+        element: <AuthCallbackPage />,
       },
     ],
   },

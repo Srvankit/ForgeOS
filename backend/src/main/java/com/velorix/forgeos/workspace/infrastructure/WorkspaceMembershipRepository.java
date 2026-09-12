@@ -13,5 +13,7 @@ public interface WorkspaceMembershipRepository extends JpaRepository<WorkspaceMe
 
     List<WorkspaceMembership> findByUserIdAndStatusOrderByCreatedAtAsc(UUID userId, MembershipStatus status);
 
+    List<WorkspaceMembership> findByWorkspaceIdAndStatusOrderByCreatedAtAsc(UUID workspaceId, MembershipStatus status);
+
     boolean existsByWorkspaceIdAndUserIdAndStatus(UUID workspaceId, UUID userId, MembershipStatus status);
 }

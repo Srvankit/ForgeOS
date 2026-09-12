@@ -15,4 +15,8 @@ public interface CodeRepositoryPersistence extends JpaRepository<CodeRepository,
     long countByProjectId(UUID projectId);
 
     Optional<CodeRepository> findByIdAndWorkspaceId(UUID id, UUID workspaceId);
+
+    Optional<CodeRepository> findFirstByProviderIdentifierIgnoreCase(String providerIdentifier);
+
+    Optional<CodeRepository> findFirstByNameIgnoreCase(String name);
 }

@@ -19,17 +19,20 @@ public class GitHubWebhookService {
     private final WebhookReceiptRepository receipts;
     private final RedisIdempotencyStore idempotencyStore;
     private final BackgroundJobDispatcher dispatcher;
+    private final GitHubEventIngestionService ingestionService;
 
     public GitHubWebhookService(
             ForgeOsProperties properties,
             WebhookReceiptRepository receipts,
             RedisIdempotencyStore idempotencyStore,
-            BackgroundJobDispatcher dispatcher
+            BackgroundJobDispatcher dispatcher,
+            GitHubEventIngestionService ingestionService
     ) {
         this.properties = properties;
         this.receipts = receipts;
         this.idempotencyStore = idempotencyStore;
         this.dispatcher = dispatcher;
+        this.ingestionService = ingestionService;
     }
 
     @Transactional
@@ -49,7 +52,7 @@ public class GitHubWebhookService {
         }
         receipts.save(WebhookReceipt.received("github", deliveryId, eventType, RefreshTokenService.hash(payload)));
         dispatcher.dispatch(() -> {
-            // Future asynchronous webhook processing.
+            ingestionService.process(deliveryId, eventType, payload);
         });
     }
 }

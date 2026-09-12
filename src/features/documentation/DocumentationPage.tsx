@@ -3,8 +3,10 @@ import { Sparkles, Search, Clock, Tag, Plus, X, Copy, Check, FileText } from 'lu
 import { PageHeader } from '../../components/layout/PageHeader';
 import { documentationApi } from '../../services/api/client';
 import type { DocArticle } from '../../services/api/types';
+import { useWorkspace } from '../../context/WorkspaceContext';
 
 export function DocumentationPage() {
+  const { activeWorkspaceId } = useWorkspace();
   const [docs, setDocs] = useState<DocArticle[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedDoc, setSelectedDoc] = useState<DocArticle | null>(null);
@@ -19,12 +21,13 @@ export function DocumentationPage() {
   const [content, setContent] = useState('');
 
   useEffect(() => {
-    documentationApi.getDocs('ws-1').then((data) => {
+    if (!activeWorkspaceId) return;
+    documentationApi.getDocs(activeWorkspaceId).then((data) => {
       setDocs(data);
       if (data.length > 0) setSelectedDoc(data[0]);
       setLoading(false);
     });
-  }, []);
+  }, [activeWorkspaceId]);
 
   const handleCreateDoc = (e: React.FormEvent) => {
     e.preventDefault();

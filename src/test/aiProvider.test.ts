@@ -29,4 +29,17 @@ describe('ForgeOS AI Intelligence Provider', () => {
     expect(result.text.toLowerCase()).toContain('security');
     expect(result.recommendations.length).toBeGreaterThanOrEqual(2);
   });
+
+  it('gracefully executes workspace-scoped queries with resilient fallback', async () => {
+    const result = await sendChatMessage(
+      'Analyze database performance on deployments table',
+      [],
+      'forge-neural-r1',
+      'ws-1'
+    );
+
+    expect(result).toBeDefined();
+    expect(result.text.length).toBeGreaterThan(20);
+    expect(result.recommendations.length).toBeGreaterThan(0);
+  });
 });

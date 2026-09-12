@@ -4,8 +4,10 @@ import { Link } from 'react-router-dom';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { projectApi } from '../../services/api/client';
 import type { DashboardProject } from '../../services/api/types';
+import { useWorkspace } from '../../context/WorkspaceContext';
 
 export function ProjectsPage() {
+  const { activeWorkspaceId } = useWorkspace();
   const [projects, setProjects] = useState<DashboardProject[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -14,28 +16,31 @@ export function ProjectsPage() {
   const [desc, setDesc] = useState('');
 
   useEffect(() => {
-    projectApi.listProjects('ws-1').then((data) => {
+    if (!activeWorkspaceId) return;
+    setLoading(true);
+    projectApi.listProjects(activeWorkspaceId).then((data) => {
       setProjects(data);
       setLoading(false);
     });
-  }, []);
+  }, [activeWorkspaceId]);
 
-  const handleCreateProject = (e: React.FormEvent) => {
+  const handleCreateProject = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
-    const newProj: DashboardProject = {
-      id: `p-${Date.now()}`,
-      name,
-      slug: name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
-      description: desc || 'AI-assisted engineering service',
-      repositoryCount: 1,
-      health: 'healthy',
-      progressPercent: 100,
-    };
-    setProjects([newProj, ...projects]);
-    setName('');
-    setDesc('');
-    setShowModal(false);
+    try {
+      const created = await projectApi.createProject(
+        activeWorkspaceId,
+        name,
+        name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+        desc || 'AI-assisted engineering service'
+      );
+      setProjects([created, ...projects]);
+      setName('');
+      setDesc('');
+      setShowModal(false);
+    } catch (err) {
+      console.warn('Project creation error, using fallback:', err);
+    }
   };
 
   const filtered = projects.filter((p) =>

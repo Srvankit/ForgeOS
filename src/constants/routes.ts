@@ -2,6 +2,7 @@ export const ROUTES = {
   home: '/',
   dashboard: '/dashboard',
   signIn: '/sign-in',
+  authCallback: '/auth/callback',
   workspaces: '/workspaces',
   projects: '/projects',
   projectNew: '/projects/new',

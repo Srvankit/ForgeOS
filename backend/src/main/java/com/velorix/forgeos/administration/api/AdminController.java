@@ -1,5 +1,6 @@
 package com.velorix.forgeos.administration.api;
 
+import com.velorix.forgeos.administration.application.AdminApplicationService;
 import com.velorix.forgeos.shared.api.ApiVersions;
 import com.velorix.forgeos.shared.security.AuthenticatedUser;
 import com.velorix.forgeos.workspace.application.WorkspaceAccessService;
@@ -19,9 +20,14 @@ import java.util.UUID;
 public class AdminController {
 
     private final WorkspaceAccessService workspaceAccessService;
+    private final AdminApplicationService adminApplicationService;
 
-    public AdminController(WorkspaceAccessService workspaceAccessService) {
+    public AdminController(
+            WorkspaceAccessService workspaceAccessService,
+            AdminApplicationService adminApplicationService
+    ) {
         this.workspaceAccessService = workspaceAccessService;
+        this.adminApplicationService = adminApplicationService;
     }
 
     public record AuditLog(
@@ -53,16 +59,6 @@ public class AdminController {
             @RequestParam UUID workspaceId
     ) {
         workspaceAccessService.requireRole(user, workspaceId, WorkspaceRole.ADMIN);
-        return new AdminSummary(
-                List.of(
-                        new WorkspaceMember(user.userId().toString(), user.email(), "Dev Owner", "OWNER", Instant.now().minusSeconds(86400 * 30)),
-                        new WorkspaceMember(UUID.randomUUID().toString(), "alex@velorix.com", "Alex Tech Lead", "ADMIN", Instant.now().minusSeconds(86400 * 20)),
-                        new WorkspaceMember(UUID.randomUUID().toString(), "sam@velorix.com", "Sam Engineer", "MEMBER", Instant.now().minusSeconds(86400 * 10))
-                ),
-                List.of(
-                        new AuditLog("log-1", user.email(), "workspace.member.invite", "User: sam@velorix.com", Instant.now().minusSeconds(3600), "192.168.1.100"),
-                        new AuditLog("log-2", "alex@velorix.com", "project.repository.link", "Repo: forgeos-web", Instant.now().minusSeconds(7200), "192.168.1.105")
-                )
-        );
+        return adminApplicationService.getAdminOverview(workspaceId);
     }
 }

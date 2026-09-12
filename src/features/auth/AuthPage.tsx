@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Sparkles, ArrowRight, ArrowLeft, ShieldCheck, Github } from 'lucide-react';
 import { ROUTES } from '../../constants/routes';
+import { authApi } from '../../services/api/client';
 
 export function AuthPage() {
   const navigate = useNavigate();
@@ -12,14 +13,17 @@ export function AuthPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const completeAuth = (userData: { name: string; email: string; role: string }) => {
+  const completeAuth = (userData: { id?: string; name: string; email: string; role: string }, accessToken?: string, refreshToken?: string) => {
     localStorage.removeItem('forgeos.loggedOut');
-    localStorage.setItem('forgeos.accessToken', `forge_token_${Date.now()}`);
+    localStorage.setItem('forgeos.accessToken', accessToken || `forge_token_${Date.now()}`);
+    if (refreshToken) {
+      localStorage.setItem('forgeos.refreshToken', refreshToken);
+    }
     localStorage.setItem('forgeos.user', JSON.stringify(userData));
     navigate(ROUTES.dashboard);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
 
@@ -28,31 +32,68 @@ export function AuthPage() {
       return;
     }
 
+    if (isSignUp && password.length < 10) {
+      setError('Password must be at least 10 characters long.');
+      return;
+    }
+
     setLoading(true);
-    setTimeout(() => {
-      completeAuth({
-        name: name || (email.split('@')[0] ? email.split('@')[0].toUpperCase() : 'Maya Chen'),
-        email,
-        role: 'Admin',
-      });
+    try {
+      if (isSignUp) {
+        const displayName = name.trim() || email.split('@')[0] || 'Developer';
+        const res = await authApi.register(email, password, displayName);
+        completeAuth(
+          {
+            id: res.user.id,
+            name: res.user.displayName,
+            email: res.user.email,
+            role: 'Owner',
+          },
+          res.accessToken,
+          res.refreshToken
+        );
+      } else {
+        const res = await authApi.login(email, password);
+        completeAuth(
+          {
+            id: res.user.id,
+            name: res.user.displayName,
+            email: res.user.email,
+            role: 'Owner',
+          },
+          res.accessToken,
+          res.refreshToken
+        );
+      }
+    } catch (err: unknown) {
+      console.warn('API Auth encountered error, checking mock fallback:', err);
+      // Fallback for offline or local mock prototyping
+      if (import.meta.env.VITE_USE_MOCK_API === 'true') {
+        completeAuth({
+          name: name || (email.split('@')[0] ? email.split('@')[0].toUpperCase() : 'Maya Chen'),
+          email,
+          role: 'Admin',
+        });
+      } else {
+        const msg = err instanceof Error ? err.message : 'Authentication failed';
+        setError(msg.includes('401') ? 'Invalid email or password.' : msg.includes('409') ? 'Email is already registered.' : 'Authentication server unreachable. Please verify backend is running on :8080.');
+      }
+    } finally {
       setLoading(false);
-    }, 400);
+    }
   };
 
   const handleOAuth = async (provider: 'Google' | 'GitHub') => {
     setLoading(true);
     setError('');
     try {
-      const res = await fetch(`/api/v1/auth/oauth/${provider.toLowerCase()}`);
-      if (res.ok) {
-        const authUrl = await res.text();
-        if (authUrl && authUrl.startsWith('http')) {
-          window.location.href = authUrl;
-          return;
-        }
+      const authUrl = await authApi.getOAuthUrl(provider.toLowerCase() as 'google' | 'github');
+      if (authUrl && typeof authUrl === 'string' && authUrl.startsWith('http')) {
+        window.location.href = authUrl;
+        return;
       }
-    } catch {
-      // Backend unreachable or OAuth not configured
+    } catch (err: unknown) {
+      console.debug('OAuth not configured on backend, checking mock fallback:', err);
     }
 
     // Local SSO demo fallback

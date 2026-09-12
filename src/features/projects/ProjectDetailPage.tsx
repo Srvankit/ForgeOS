@@ -21,8 +21,10 @@ import {
 import { PageHeader } from '../../components/layout/PageHeader';
 import { projectApi } from '../../services/api/client';
 import type { DashboardProject } from '../../services/api/types';
+import { useWorkspace } from '../../context/WorkspaceContext';
 
 export function ProjectDetailPage() {
+  const { activeWorkspaceId } = useWorkspace();
   const { projectSlug } = useParams<{ projectSlug: string }>();
   const [activeTab, setActiveTab] = useState<'overview' | 'repositories' | 'deployments' | 'ai' | 'settings'>('overview');
   const [project, setProject] = useState<DashboardProject | null>(null);
@@ -31,7 +33,8 @@ export function ProjectDetailPage() {
   const [deploySuccess, setDeploySuccess] = useState(false);
 
   useEffect(() => {
-    projectApi.listProjects('ws-1').then((list) => {
+    if (!activeWorkspaceId) return;
+    projectApi.listProjects(activeWorkspaceId).then((list) => {
       const found = list.find((p) => p.slug === projectSlug);
       if (found) {
         setProject(found);
@@ -49,7 +52,7 @@ export function ProjectDetailPage() {
       }
       setLoading(false);
     });
-  }, [projectSlug]);
+  }, [projectSlug, activeWorkspaceId]);
 
   const handleTriggerDeploy = () => {
     setDeploying(true);

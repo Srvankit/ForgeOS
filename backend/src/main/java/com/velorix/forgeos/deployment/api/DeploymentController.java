@@ -1,10 +1,14 @@
 package com.velorix.forgeos.deployment.api;
 
+import com.velorix.forgeos.deployment.application.DeploymentApplicationService;
+import com.velorix.forgeos.deployment.domain.Deployment;
+import com.velorix.forgeos.deployment.domain.DeploymentStatus;
 import com.velorix.forgeos.shared.api.ApiVersions;
 import com.velorix.forgeos.shared.security.AuthenticatedUser;
 import com.velorix.forgeos.workspace.application.WorkspaceAccessService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
@@ -18,9 +22,14 @@ import java.util.UUID;
 public class DeploymentController {
 
     private final WorkspaceAccessService workspaceAccessService;
+    private final DeploymentApplicationService deploymentApplicationService;
 
-    public DeploymentController(WorkspaceAccessService workspaceAccessService) {
+    public DeploymentController(
+            WorkspaceAccessService workspaceAccessService,
+            DeploymentApplicationService deploymentApplicationService
+    ) {
         this.workspaceAccessService = workspaceAccessService;
+        this.deploymentApplicationService = deploymentApplicationService;
     }
 
     public record DeploymentRecord(
@@ -31,6 +40,36 @@ public class DeploymentController {
             String status,
             String duration,
             Instant deployedAt
+    ) {
+        public static DeploymentRecord from(Deployment d) {
+            return new DeploymentRecord(
+                    d.getId().toString(),
+                    d.getProjectName(),
+                    d.getEnvironment(),
+                    d.getCommitHash(),
+                    d.getStatus().name(),
+                    formatDuration(d.getDurationSeconds()),
+                    d.getDeployedAt()
+            );
+        }
+
+        private static String formatDuration(int totalSeconds) {
+            if (totalSeconds <= 0) return "< 1m";
+            int minutes = totalSeconds / 60;
+            int seconds = totalSeconds % 60;
+            if (minutes == 0) return seconds + "s";
+            return minutes + "m " + seconds + "s";
+        }
+    }
+
+    public record CreateDeploymentRequest(
+            UUID workspaceId,
+            UUID projectId,
+            String projectName,
+            String environment,
+            String commitHash,
+            String status,
+            Integer durationSeconds
     ) {}
 
     @GetMapping
@@ -40,10 +79,37 @@ public class DeploymentController {
             @RequestParam UUID workspaceId
     ) {
         workspaceAccessService.requireMembership(user, workspaceId);
-        return List.of(
-                new DeploymentRecord("dep-901", "forgeos-web", "Production", "a1b2c3d", "SUCCESS", "2m 14s", Instant.now().minusSeconds(1800)),
-                new DeploymentRecord("dep-902", "forgeos-api", "Staging", "e5f6g7h", "SUCCESS", "1m 45s", Instant.now().minusSeconds(7200)),
-                new DeploymentRecord("dep-903", "ai-orchestrator", "Production", "i9j0k1l", "SUCCESS", "4m 10s", Instant.now().minusSeconds(86400))
+        return deploymentApplicationService.listByWorkspace(workspaceId)
+                .stream()
+                .map(DeploymentRecord::from)
+                .toList();
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Record a new deployment")
+    public DeploymentRecord createDeployment(
+            @AuthenticationPrincipal AuthenticatedUser user,
+            @RequestBody CreateDeploymentRequest req
+    ) {
+        workspaceAccessService.requireMembership(user, req.workspaceId());
+        DeploymentStatus status;
+        try {
+            status = req.status() != null ? DeploymentStatus.valueOf(req.status().toUpperCase()) : DeploymentStatus.SUCCESS;
+        } catch (IllegalArgumentException e) {
+            status = DeploymentStatus.SUCCESS;
+        }
+
+        Deployment d = deploymentApplicationService.recordDeployment(
+                req.workspaceId(),
+                req.projectId(),
+                req.projectName(),
+                req.environment(),
+                req.commitHash(),
+                status,
+                req.durationSeconds() != null ? req.durationSeconds() : 60,
+                Instant.now()
         );
+        return DeploymentRecord.from(d);
     }
 }

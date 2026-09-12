@@ -1,36 +1,23 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Briefcase, Plus, Users, Shield, Key, CheckCircle2, ArrowRight } from 'lucide-react';
 import { PageHeader } from '../../components/layout/PageHeader';
-import { workspaceApi } from '../../services/api/client';
-import type { WorkspaceItem } from '../../services/api/types';
+import { useWorkspace } from '../../context/WorkspaceContext';
 
 export function WorkspacesPage() {
-  const [workspaces, setWorkspaces] = useState<WorkspaceItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { workspaces, createWorkspace, setActiveWorkspaceId, activeWorkspaceId, isLoading: loading } = useWorkspace();
   const [showModal, setShowModal] = useState(false);
   const [newWsName, setNewWsName] = useState('');
 
-  useEffect(() => {
-    workspaceApi.listWorkspaces().then((data) => {
-      setWorkspaces(data);
-      setLoading(false);
-    });
-  }, []);
-
-  const handleCreateWorkspace = (e: React.FormEvent) => {
+  const handleCreateWorkspace = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newWsName.trim()) return;
-    const newWs: WorkspaceItem = {
-      id: `ws-${Date.now()}`,
-      name: newWsName,
-      slug: newWsName.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
-      ownerId: 'user-1',
-      status: 'ACTIVE',
-      createdAt: new Date().toISOString(),
-    };
-    setWorkspaces([...workspaces, newWs]);
-    setNewWsName('');
-    setShowModal(false);
+    try {
+      await createWorkspace(newWsName.trim());
+      setNewWsName('');
+      setShowModal(false);
+    } catch (err) {
+      console.warn('Workspace creation failed:', err);
+    }
   };
 
   return (

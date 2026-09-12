@@ -12,6 +12,15 @@ public class ForgeOsProperties {
     private final GitHub github = new GitHub();
     private final Dashboard dashboard = new Dashboard();
     private final Local local = new Local();
+    private String frontendUrl = "http://localhost:5173";
+
+    public String getFrontendUrl() {
+        return frontendUrl;
+    }
+
+    public void setFrontendUrl(String frontendUrl) {
+        this.frontendUrl = frontendUrl;
+    }
 
     public Redis getRedis() {
         return redis;

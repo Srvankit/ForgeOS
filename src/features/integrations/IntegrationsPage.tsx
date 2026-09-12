@@ -3,19 +3,22 @@ import { CheckCircle2, XCircle, Link2, X } from 'lucide-react';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { integrationApi } from '../../services/api/client';
 import type { IntegrationItem } from '../../services/api/types';
+import { useWorkspace } from '../../context/WorkspaceContext';
 
 export function IntegrationsPage() {
+  const { activeWorkspaceId } = useWorkspace();
   const [integrations, setIntegrations] = useState<IntegrationItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedIntegration, setSelectedIntegration] = useState<IntegrationItem | null>(null);
   const [accountInput, setAccountInput] = useState('');
 
   useEffect(() => {
-    integrationApi.listIntegrations('ws-1').then((res) => {
+    if (!activeWorkspaceId) return;
+    integrationApi.listIntegrations(activeWorkspaceId).then((res) => {
       setIntegrations(res);
       setLoading(false);
     });
-  }, []);
+  }, [activeWorkspaceId]);
 
   const openConnectModal = (item: IntegrationItem) => {
     setSelectedIntegration(item);

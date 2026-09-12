@@ -1,3 +1,5 @@
+import { aiApi } from '../api/client';
+
 /**
  * ForgeOS AI Intelligence Provider
  * Supports Google Gemini API if VITE_GEMINI_API_KEY is configured,
@@ -51,8 +53,32 @@ export const PROMPT_PRESETS = [
 export async function sendChatMessage(
   prompt: string,
   history: ChatMessage[],
-  modelId: string = 'gemini-1.5-flash'
+  modelId: string = 'gemini-1.5-flash',
+  workspaceId?: string
 ): Promise<{ text: string; recommendations: string[]; tokens: number }> {
+  // If we have a valid workspaceId and access token, route through backend AI Orchestrator
+  const token = typeof localStorage !== 'undefined' ? localStorage.getItem('forgeos.accessToken') : null;
+  if (workspaceId && token && !token.startsWith('forge_token_') && import.meta.env.VITE_USE_MOCK_API !== 'true') {
+    try {
+      const response = await aiApi.sendChat(workspaceId, {
+        prompt,
+        model: modelId,
+        history: history.slice(-4).map((h) => ({
+          sender: h.sender,
+          content: h.content,
+        })),
+      });
+
+      return {
+        text: response.text,
+        recommendations: response.recommendations,
+        tokens: response.tokensUsed,
+      };
+    } catch (err) {
+      console.warn('Backend AI proxy error, falling back to embedded engine:', err);
+    }
+  }
+
   const geminiKey = import.meta.env.VITE_GEMINI_API_KEY;
   const targetModel = modelId.includes('gemini') ? 'gemini-1.5-flash' : 'gemini-1.5-flash';
 
