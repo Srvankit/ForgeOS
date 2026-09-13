@@ -1,0 +1,70 @@
+services:
+  # -----------------------------------------------------------------------------
+  # 1. ForgeOS Backend Web Service (Spring Boot 3 / Java 21)
+  # -----------------------------------------------------------------------------
+  - type: web
+    name: forgeos-backend
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    plan: free
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: supabase
+      - key: FORGEOS_DB_URL
+        sync: false
+      - key: FORGEOS_DB_USERNAME
+        sync: false
+      - key: FORGEOS_DB_PASSWORD
+        sync: false
+      - key: FORGEOS_JWT_SECRET
+        generateValue: true
+      - key: FORGEOS_TOKEN_ENCRYPTION_KEY
+        generateValue: true
+      - key: FORGEOS_FRONTEND_URL
+        fromService:
+          type: web
+          name: forgeos-frontend
+          property: host
+      - key: FORGEOS_CORS_ORIGINS
+        fromService:
+          type: web
+          name: forgeos-frontend
+          property: host
+      - key: FORGEOS_REDIS_ENABLED
+        value: "false"
+      - key: FORGEOS_STRIPE_API_KEY
+        sync: false
+      - key: FORGEOS_STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: FORGEOS_GEMINI_API_KEY
+        sync: false
+
+  # -----------------------------------------------------------------------------
+  # 2. ForgeOS Frontend Web Service (React 18 + Vite SPA)
+  # -----------------------------------------------------------------------------
+  - type: web
+    name: forgeos-frontend
+    runtime: static
+    buildCommand: npm install && npm run build
+    staticPublishPath: ./dist
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: VITE_API_BASE_URL
+        fromService:
+          type: web
+          name: forgeos-backend
+          property: host
+          path: /api/v1
+      - key: VITE_USE_MOCK_API
+        value: "false"
+      - key: VITE_GEMINI_API_KEY
+        sync: false
+      - key: VITE_SUPABASE_URL
+        sync: false
+      - key: VITE_SUPABASE_ANON_KEY
+        sync: false

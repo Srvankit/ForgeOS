@@ -39,6 +39,13 @@ forgeos:
       secret: ${FORGEOS_JWT_SECRET:production-supabase-jwt-secret-must-be-32bytes!}
     cors:
       allowed-origins: ${FORGEOS_CORS_ORIGINS:http://localhost:5173}
+  stripe:
+    api-key: ${FORGEOS_STRIPE_API_KEY:}
+    webhook-secret: ${FORGEOS_STRIPE_WEBHOOK_SECRET:}
+  ai:
+    gemini:
+      api-key: ${FORGEOS_GEMINI_API_KEY:}
+      model: ${FORGEOS_GEMINI_MODEL:gemini-1.5-flash}
   local:
     bootstrap:
       enabled: false
