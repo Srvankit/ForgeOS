@@ -44,14 +44,13 @@ export function LandingPage() {
     setTimeout(() => setCopiedCli(false), 2000);
   };
 
-  const handleDemoAccess = () => {
-    localStorage.removeItem('forgeos.loggedOut');
-    localStorage.setItem('forgeos.accessToken', 'forge_demo_token');
-    localStorage.setItem(
-      'forgeos.user',
-      JSON.stringify({ name: 'Maya Chen', email: 'maya@velorix.com', role: 'Admin' })
-    );
-    navigate(ROUTES.dashboard);
+  const handleLaunchApp = () => {
+    const token = localStorage.getItem('forgeos.accessToken');
+    if (token && !token.startsWith('forge_demo_token')) {
+      navigate(ROUTES.dashboard);
+    } else {
+      navigate(ROUTES.signIn);
+    }
   };
 
   const scrollToSection = (e: React.MouseEvent<HTMLAnchorElement>, id: string) => {
@@ -161,7 +160,7 @@ hikari:
               Sign In
             </Link>
 
-            <button type="button" onClick={handleDemoAccess} className="btn-primary-glow">
+            <button type="button" onClick={handleLaunchApp} className="btn-primary-glow">
               Launch Console <ArrowRight size={15} />
             </button>
           </div>
@@ -206,7 +205,7 @@ hikari:
             Start Free Trial <ArrowRight size={17} />
           </Link>
 
-          <button type="button" onClick={handleDemoAccess} className="btn-neon-outline">
+          <button type="button" onClick={handleLaunchApp} className="btn-neon-outline">
             <Sparkles size={17} className="text-emerald-400" />
             Explore Live Workspace
           </button>
@@ -1380,7 +1379,7 @@ hikari:
             <Link to={ROUTES.signIn} className="btn-neon-primary">
               Get Started for Free <ArrowRight size={18} />
             </Link>
-            <button type="button" onClick={handleDemoAccess} className="btn-neon-outline">
+            <button type="button" onClick={handleLaunchApp} className="btn-neon-outline">
               Explore Live Workspace
             </button>
           </div>
@@ -1439,7 +1438,7 @@ hikari:
             <div className="footer-col-title">Account</div>
             <ul className="footer-col-links">
               <li><Link to={ROUTES.signIn}>Sign In</Link></li>
-              <li><button type="button" onClick={handleDemoAccess} className="text-left text-sm text-slate-400 hover:text-indigo-400 transition-colors">Demo Console</button></li>
+              <li><button type="button" onClick={handleLaunchApp} className="text-left text-sm text-slate-400 hover:text-indigo-400 transition-colors">Demo Console</button></li>
               <li><Link to={ROUTES.billing}>Billing & Subscriptions</Link></li>
               <li><Link to={ROUTES.administration}>Administration</Link></li>
             </ul>

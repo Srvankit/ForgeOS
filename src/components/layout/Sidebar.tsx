@@ -26,17 +26,30 @@ export function Sidebar({
   const navigate = useNavigate();
   const { workspaces, activeWorkspace, setActiveWorkspaceId } = useWorkspace();
   const [userMenuOpen, setUserMenuOpen] = useState(false);
-  const [user, setUser] = useState({ name: 'Maya Chen', role: 'Admin', email: 'maya@velorix.com' });
-
-  useEffect(() => {
+  const [user, setUser] = useState<{ name: string; role: string; email: string }>(() => {
     try {
       const stored = localStorage.getItem('forgeos.user');
-      if (stored) {
-        setUser(JSON.parse(stored));
-      }
+      if (stored) return JSON.parse(stored);
     } catch {
-      // fallback to default
+      // fallback
     }
+    return { name: 'Developer', role: 'Owner', email: '' };
+  });
+
+  useEffect(() => {
+    const syncUser = () => {
+      try {
+        const stored = localStorage.getItem('forgeos.user');
+        if (stored) {
+          setUser(JSON.parse(stored));
+        }
+      } catch {
+        // fallback
+      }
+    };
+    syncUser();
+    window.addEventListener('storage', syncUser);
+    return () => window.removeEventListener('storage', syncUser);
   }, []);
 
   const handleLogout = () => {

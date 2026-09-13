@@ -40,7 +40,7 @@ export function DocumentationPage() {
       snippet: content.slice(0, 100) + '...',
       content: content || `# ${title}\n\nDocumentation created via ForgeOS workspace.`,
       updatedAt: new Date().toISOString(),
-      author: 'Maya Chen (You)',
+      author: (JSON.parse(localStorage.getItem('forgeos.user') || '{}').name || 'You') + ' (You)',
     };
 
     setDocs([newDoc, ...docs]);

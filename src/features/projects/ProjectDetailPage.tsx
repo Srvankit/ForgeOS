@@ -313,7 +313,7 @@ export function ProjectDetailPage() {
                 </div>
                 <p className="text-zinc-400 font-mono">https://api.velorix.com/{project?.slug}</p>
                 <div className="text-[11px] text-zinc-500 flex items-center gap-2 pt-2 border-t border-zinc-800">
-                  <Clock size={12} /> Last deployed 2 hours ago by Maya Chen
+                  <Clock size={12} /> Live deployment managed via ForgeOS
                 </div>
               </div>
 

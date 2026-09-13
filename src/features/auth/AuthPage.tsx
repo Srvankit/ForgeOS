@@ -15,6 +15,7 @@ export function AuthPage() {
 
   const completeAuth = (userData: { id?: string; name: string; email: string; role: string }, accessToken?: string, refreshToken?: string) => {
     localStorage.removeItem('forgeos.loggedOut');
+    localStorage.removeItem('forgeos.activeWorkspaceId');
     localStorage.setItem('forgeos.accessToken', accessToken || `forge_token_${Date.now()}`);
     if (refreshToken) {
       localStorage.setItem('forgeos.refreshToken', refreshToken);

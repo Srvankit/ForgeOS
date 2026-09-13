@@ -1,5 +1,6 @@
 import { useEffect, useRef, useCallback } from 'react';
 import { useWorkspace } from '../context/WorkspaceContext';
+import { getApiBaseUrl } from '../services/api/client';
 
 export interface WorkspaceStreamEvent {
   id: string;
@@ -30,7 +31,7 @@ export function useWorkspaceEvents(onEvent?: EventHandler) {
       eventSourceRef.current.close();
     }
 
-    const apiBase = import.meta.env.VITE_API_BASE_URL ?? '/api/v1';
+    const apiBase = getApiBaseUrl();
     // EventSource doesn't allow custom headers in browser by default without cookie or token param,
     // so we can connect or fetch stream.
     // However, for SSE endpoints that require token or cookie, we can use EventSource with query param or fetch reader.

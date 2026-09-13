@@ -1,4 +1,4 @@
-import { aiApi } from '../api/client';
+import { aiApi, getApiBaseUrl } from '../api/client';
 
 /**
  * ForgeOS AI Intelligence Provider
@@ -190,7 +190,7 @@ export async function streamChatMessage(
   handlers: StreamChatHandlers
 ): Promise<void> {
   const token = typeof localStorage !== 'undefined' ? localStorage.getItem('forgeos.accessToken') : null;
-  const apiBase = import.meta.env.VITE_API_BASE_URL ?? '/api/v1';
+  const apiBase = getApiBaseUrl();
 
   // 1. Try Backend Live SSE Stream
   if (workspaceId && token && !token.startsWith('forge_token_') && import.meta.env.VITE_USE_MOCK_API !== 'true') {

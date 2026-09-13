@@ -7,8 +7,20 @@ export function SettingsPage() {
   const [scimToken, setScimToken] = useState('scim_bearer_tok_84920492817293847291');
   const [copiedKey, setCopiedKey] = useState(false);
   const [copiedScim, setCopiedScim] = useState(false);
-  const [name, setName] = useState('Maya Chen');
-  const [email, setEmail] = useState('maya@velorix.com');
+  const [name, setName] = useState(() => {
+    try {
+      const stored = localStorage.getItem('forgeos.user');
+      if (stored) return JSON.parse(stored).name || 'Developer';
+    } catch {}
+    return 'Developer';
+  });
+  const [email, setEmail] = useState(() => {
+    try {
+      const stored = localStorage.getItem('forgeos.user');
+      if (stored) return JSON.parse(stored).email || '';
+    } catch {}
+    return '';
+  });
   const [toastNotice, setToastNotice] = useState<string | null>(null);
 
   // Enterprise SSO state

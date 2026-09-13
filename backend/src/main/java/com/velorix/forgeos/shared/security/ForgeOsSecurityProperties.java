@@ -78,6 +78,13 @@ public class ForgeOsSecurityProperties {
             return Arrays.stream(allowedOrigins.split(","))
                     .map(String::trim)
                     .filter(origin -> !origin.isBlank() && !"*".equals(origin))
+                    .flatMap(origin -> {
+                        if (!origin.startsWith("http://") && !origin.startsWith("https://")) {
+                            return java.util.stream.Stream.of("https://" + origin, "http://" + origin, origin);
+                        }
+                        return java.util.stream.Stream.of(origin);
+                    })
+                    .distinct()
                     .toList();
         }
     }
