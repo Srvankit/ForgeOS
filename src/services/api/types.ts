@@ -125,7 +125,7 @@ export interface DeploymentRecord {
   projectName: string;
   environment: 'Production' | 'Staging' | 'Preview';
   commitHash: string;
-  status: 'SUCCESS' | 'BUILDING' | 'FAILED';
+  status: 'SUCCESS' | 'BUILDING' | 'RUNNING' | 'PENDING' | 'FAILED' | 'ROLLED_BACK';
   duration: string;
   deployedAt: string;
 }
@@ -178,7 +178,7 @@ export interface WorkspaceMember {
   userId: string;
   email: string;
   name: string;
-  role: 'OWNER' | 'ADMIN' | 'MEMBER';
+  role: 'OWNER' | 'ADMIN' | 'MEMBER' | 'DEVELOPER' | 'VIEWER' | string;
   joinedAt: string;
 }
 
@@ -218,4 +218,48 @@ export interface AiChatResponse {
   tokensUsed: number;
   model: string;
   timestamp: string;
+}
+
+export interface GitFileNode {
+  path: string;
+  name: string;
+  type: 'file' | 'dir';
+  size: number;
+  lastModified: string;
+}
+
+export interface GitCommitItem {
+  commitHash: string;
+  message: string;
+  author: string;
+  timestamp: string;
+  branch: string;
+}
+
+export interface GitFileBlob {
+  path: string;
+  content: string;
+  language: string;
+  size: number;
+}
+
+export interface PullRequestResult {
+  prNumber: string;
+  title: string;
+  sourceBranch: string;
+  targetBranch: string;
+  url: string;
+  status: string;
+  createdAt: string;
+}
+
+export interface CheckoutSessionResponse {
+  sessionId: string;
+  url: string;
+  status: string;
+}
+
+export interface CustomerPortalResponse {
+  url: string;
+  status: string;
 }

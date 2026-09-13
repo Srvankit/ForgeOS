@@ -1,9 +1,10 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Bot, Terminal, Plus, X, Search, Sparkles, Copy, Check } from 'lucide-react';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { taskApi } from '../../services/api/client';
 import type { AgentTask } from '../../services/api/types';
 import { useWorkspace } from '../../context/WorkspaceContext';
+import { useWorkspaceEvents, type WorkspaceStreamEvent } from '../../hooks/useWorkspaceEvents';
 
 export function TasksPage() {
   const { activeWorkspaceId } = useWorkspace();
@@ -29,6 +30,43 @@ export function TasksPage() {
     });
   }, [activeWorkspaceId]);
 
+  // Real-time SSE listener
+  const handleWorkspaceEvent = useCallback((event: WorkspaceStreamEvent) => {
+    if (event.type.startsWith('task:')) {
+      const { taskId, progress, status, logs } = event.data;
+      if (!taskId) return;
+
+      setTasks((prev) =>
+        prev.map((t) => {
+          if (t.id === taskId) {
+            const updated = {
+              ...t,
+              progress: progress ?? t.progress,
+              status: status ?? t.status,
+              logs: logs ?? t.logs,
+            };
+            return updated;
+          }
+          return t;
+        })
+      );
+
+      setSelectedTask((prev) => {
+        if (prev && prev.id === taskId) {
+          return {
+            ...prev,
+            progress: progress ?? prev.progress,
+            status: status ?? prev.status,
+            logs: logs ?? prev.logs,
+          };
+        }
+        return prev;
+      });
+    }
+  }, []);
+
+  useWorkspaceEvents(handleWorkspaceEvent);
+
   const handleCreateTask = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!taskTitle.trim()) return;
@@ -41,7 +79,7 @@ export function TasksPage() {
         taskTitle,
         agentRole,
         'IN_PROGRESS',
-        25,
+        10,
         logs
       );
 
@@ -54,36 +92,6 @@ export function TasksPage() {
     }
 
     if (!createdId) return;
-
-    // Simulate progressive agent execution
-    setTimeout(() => {
-      setTasks((prev) =>
-        prev.map((t) =>
-          t.id === createdId
-            ? {
-                ...t,
-                progress: 68,
-                logs: t.logs + `\n[INFO] Code analysis complete. Generated 4 optimization patches.\n[INFO] Running lint & typecheck validations...`,
-              }
-            : t
-        )
-      );
-    }, 2200);
-
-    setTimeout(() => {
-      setTasks((prev) =>
-        prev.map((t) =>
-          t.id === createdId
-            ? {
-                ...t,
-                progress: 100,
-                status: 'COMPLETED',
-                logs: t.logs + `\n[SUCCESS] Verified all checks passed. Pull Request #142 created with automated changelog.`,
-              }
-            : t
-        )
-      );
-    }, 4500);
   };
 
   const copyLog = (logText: string) => {

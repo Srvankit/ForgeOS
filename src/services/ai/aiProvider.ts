@@ -173,3 +173,114 @@ export async function sendChatMessage(
   const tokens = Math.ceil((prompt.length + text.length) / 4) + 120;
   return { text, recommendations, tokens };
 }
+
+export interface StreamChatHandlers {
+  onStage?: (stage: { stage: string; message: string }) => void;
+  onToken?: (chunk: string) => void;
+  onRecommendations?: (recommendations: string[]) => void;
+  onDone?: (meta: { model: string; tokensUsed: number }) => void;
+  onError?: (error: Error) => void;
+}
+
+export async function streamChatMessage(
+  prompt: string,
+  history: ChatMessage[],
+  modelId: string = 'gemini-1.5-flash',
+  workspaceId: string | undefined,
+  handlers: StreamChatHandlers
+): Promise<void> {
+  const token = typeof localStorage !== 'undefined' ? localStorage.getItem('forgeos.accessToken') : null;
+  const apiBase = import.meta.env.VITE_API_BASE_URL ?? '/api/v1';
+
+  // 1. Try Backend Live SSE Stream
+  if (workspaceId && token && !token.startsWith('forge_token_') && import.meta.env.VITE_USE_MOCK_API !== 'true') {
+    try {
+      const response = await fetch(`${apiBase}/workspaces/${workspaceId}/ai/chat/stream`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+          Accept: 'text/event-stream',
+        },
+        body: JSON.stringify({
+          prompt,
+          model: modelId,
+          history: history.slice(-4).map((h) => ({
+            sender: h.sender,
+            content: h.content,
+          })),
+        }),
+      });
+
+      if (response.ok && response.body) {
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split('\n\n');
+          buffer = lines.pop() ?? '';
+
+          for (const block of lines) {
+            const eventMatch = block.match(/event:\s*([^\n]+)/);
+            const dataMatch = block.match(/data:\s*([^\n]+)/);
+
+            if (eventMatch && dataMatch) {
+              const eventType = eventMatch[1].trim();
+              const eventData = JSON.parse(dataMatch[1].trim());
+
+              if (eventType === 'stage' && handlers.onStage) {
+                handlers.onStage(eventData);
+              } else if (eventType === 'token' && handlers.onToken) {
+                handlers.onToken(eventData.chunk);
+              } else if (eventType === 'recommendations' && handlers.onRecommendations) {
+                handlers.onRecommendations(eventData.recommendations);
+              } else if (eventType === 'done' && handlers.onDone) {
+                handlers.onDone(eventData);
+              } else if (eventType === 'error' && handlers.onError) {
+                handlers.onError(new Error(eventData.message));
+              }
+            }
+          }
+        }
+        return;
+      }
+    } catch (err) {
+      console.warn('Backend SSE streaming unavailable, falling back to simulated stream:', err);
+    }
+  }
+
+  // 2. Simulated Progressive Streaming Fallback (for demo/mock/offline mode)
+  try {
+    handlers.onStage?.({ stage: 'ANALYZING_WORKSPACE', message: 'Analyzing workspace context & active repositories...' });
+    await new Promise((r) => setTimeout(r, 400));
+
+    handlers.onStage?.({ stage: 'REASONING', message: 'Synthesizing technical recommendations...' });
+    await new Promise((r) => setTimeout(r, 400));
+
+    const result = await sendChatMessage(prompt, history, modelId, workspaceId);
+
+    // Stream tokens word by word
+    const words = result.text.split(' ');
+    for (let i = 0; i < words.length; i++) {
+      handlers.onToken?.((i > 0 ? ' ' : '') + words[i]);
+      await new Promise((r) => setTimeout(r, 20));
+    }
+
+    if (result.recommendations && result.recommendations.length > 0) {
+      handlers.onRecommendations?.(result.recommendations);
+    }
+
+    handlers.onDone?.({
+      model: modelId,
+      tokensUsed: result.tokens,
+    });
+  } catch (err) {
+    handlers.onError?.(err instanceof Error ? err : new Error(String(err)));
+  }
+}
+

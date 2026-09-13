@@ -1,5 +1,6 @@
 package com.velorix.forgeos.repository.api;
 
+import com.velorix.forgeos.repository.application.GitProviderService;
 import com.velorix.forgeos.repository.application.RepositoryApplicationService;
 import com.velorix.forgeos.repository.domain.CodeRepository;
 import com.velorix.forgeos.repository.domain.RepositoryProviderType;
@@ -24,15 +25,18 @@ public class RepositoryController {
     private final RepositoryApplicationService repositoryApplicationService;
     private final CodeRepositoryPersistence codeRepositoryPersistence;
     private final WorkspaceAccessService workspaceAccessService;
+    private final GitProviderService gitProviderService;
 
     public RepositoryController(
             RepositoryApplicationService repositoryApplicationService,
             CodeRepositoryPersistence codeRepositoryPersistence,
-            WorkspaceAccessService workspaceAccessService
+            WorkspaceAccessService workspaceAccessService,
+            GitProviderService gitProviderService
     ) {
         this.repositoryApplicationService = repositoryApplicationService;
         this.codeRepositoryPersistence = codeRepositoryPersistence;
         this.workspaceAccessService = workspaceAccessService;
+        this.gitProviderService = gitProviderService;
     }
 
     public record RegisterRepositoryRequest(
@@ -69,6 +73,14 @@ public class RepositoryController {
         }
     }
 
+    public record CreatePullRequestRequest(
+            UUID workspaceId,
+            String branchName,
+            String title,
+            String description,
+            String diffContent
+    ) {}
+
     @GetMapping
     @Operation(summary = "List repositories in a workspace")
     public List<RepositoryResponse> listRepositories(
@@ -100,5 +112,56 @@ public class RepositoryController {
                 req.providerIdentifier()
         );
         return RepositoryResponse.from(r);
+    }
+
+    @GetMapping("/{repoId}/tree")
+    @Operation(summary = "Browse repository file structure tree")
+    public List<GitProviderService.GitFileNode> getRepositoryTree(
+            @AuthenticationPrincipal AuthenticatedUser user,
+            @PathVariable UUID repoId,
+            @RequestParam(required = false, defaultValue = "main") String branch,
+            @RequestParam(required = false, defaultValue = "") String path
+    ) {
+        return gitProviderService.getFileTree(repoId, branch, path);
+    }
+
+    @GetMapping("/{repoId}/commits")
+    @Operation(summary = "Get commit history log for repository")
+    public List<GitProviderService.GitCommitItem> getRepositoryCommits(
+            @AuthenticationPrincipal AuthenticatedUser user,
+            @PathVariable UUID repoId,
+            @RequestParam(required = false, defaultValue = "main") String branch
+    ) {
+        return gitProviderService.getCommitHistory(repoId, branch);
+    }
+
+    @GetMapping("/{repoId}/blob")
+    @Operation(summary = "Read raw repository file blob")
+    public GitProviderService.GitFileBlob getRepositoryBlob(
+            @AuthenticationPrincipal AuthenticatedUser user,
+            @PathVariable UUID repoId,
+            @RequestParam String path,
+            @RequestParam(required = false, defaultValue = "main") String branch
+    ) {
+        return gitProviderService.getFileBlob(repoId, path, branch);
+    }
+
+    @PostMapping("/{repoId}/pull-requests")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Create an automated AI pull request against a repository")
+    public GitProviderService.PullRequestResult createPullRequest(
+            @AuthenticationPrincipal AuthenticatedUser user,
+            @PathVariable UUID repoId,
+            @RequestBody CreatePullRequestRequest req
+    ) {
+        workspaceAccessService.requireMembership(user, req.workspaceId());
+        return gitProviderService.createAiPullRequest(
+                user,
+                repoId,
+                req.branchName(),
+                req.title(),
+                req.description(),
+                req.diffContent()
+        );
     }
 }

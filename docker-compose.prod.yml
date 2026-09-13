@@ -1,0 +1,70 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: forgeos-db-prod
+    restart: always
+    environment:
+      POSTGRES_DB: ${FORGEOS_DB_NAME:-forgeos}
+      POSTGRES_USER: ${FORGEOS_DB_USERNAME:-forgeos}
+      POSTGRES_PASSWORD: ${FORGEOS_DB_PASSWORD:-forgeos_secret}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${FORGEOS_DB_USERNAME:-forgeos} -d ${FORGEOS_DB_NAME:-forgeos}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: forgeos-redis-prod
+    restart: always
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: forgeos-backend-prod
+    restart: always
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      FORGEOS_DB_URL: jdbc:postgresql://postgres:5432/${FORGEOS_DB_NAME:-forgeos}
+      FORGEOS_DB_USERNAME: ${FORGEOS_DB_USERNAME:-forgeos}
+      FORGEOS_DB_PASSWORD: ${FORGEOS_DB_PASSWORD:-forgeos_secret}
+      FORGEOS_REDIS_HOST: redis
+      FORGEOS_REDIS_PORT: 6379
+      FORGEOS_JWT_SECRET: ${FORGEOS_JWT_SECRET:-enterprise_production_jwt_secret_at_least_32_chars_long!}
+      FORGEOS_CORS_ORIGINS: ${FORGEOS_CORS_ORIGINS:-http://localhost,http://localhost:80}
+    ports:
+      - "8080:8080"
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: forgeos-frontend-prod
+    restart: always
+    depends_on:
+      - backend
+    ports:
+      - "80:80"
+
+volumes:
+  postgres_data:
+  redis_data:

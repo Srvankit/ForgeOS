@@ -95,9 +95,9 @@ public class DeploymentController {
         workspaceAccessService.requireMembership(user, req.workspaceId());
         DeploymentStatus status;
         try {
-            status = req.status() != null ? DeploymentStatus.valueOf(req.status().toUpperCase()) : DeploymentStatus.SUCCESS;
+            status = req.status() != null && !req.status().isBlank() ? DeploymentStatus.valueOf(req.status().toUpperCase()) : DeploymentStatus.RUNNING;
         } catch (IllegalArgumentException e) {
-            status = DeploymentStatus.SUCCESS;
+            status = DeploymentStatus.RUNNING;
         }
 
         Deployment d = deploymentApplicationService.recordDeployment(

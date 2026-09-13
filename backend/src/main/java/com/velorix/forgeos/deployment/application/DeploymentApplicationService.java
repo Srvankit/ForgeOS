@@ -14,9 +14,14 @@ import java.util.UUID;
 public class DeploymentApplicationService {
 
     private final DeploymentRepository deploymentRepository;
+    private final DeploymentRunnerService deploymentRunnerService;
 
-    public DeploymentApplicationService(DeploymentRepository deploymentRepository) {
+    public DeploymentApplicationService(
+            DeploymentRepository deploymentRepository,
+            DeploymentRunnerService deploymentRunnerService
+    ) {
         this.deploymentRepository = deploymentRepository;
+        this.deploymentRunnerService = deploymentRunnerService;
     }
 
     @Transactional(readOnly = true)
@@ -45,6 +50,19 @@ public class DeploymentApplicationService {
                 durationSeconds,
                 deployedAt != null ? deployedAt : Instant.now()
         );
-        return deploymentRepository.save(deployment);
+        Deployment saved = deploymentRepository.save(deployment);
+
+        // If newly created pipeline is RUNNING or PENDING, trigger the live pipeline runner
+        if (status == DeploymentStatus.RUNNING || status == DeploymentStatus.PENDING) {
+            deploymentRunnerService.runPipelineAsync(
+                    saved.getId(),
+                    workspaceId,
+                    saved.getProjectName(),
+                    saved.getEnvironment(),
+                    saved.getCommitHash()
+            );
+        }
+
+        return saved;
     }
 }

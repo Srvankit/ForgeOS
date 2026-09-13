@@ -25,11 +25,14 @@ class DeploymentApplicationServiceTest {
     @Mock
     private DeploymentRepository deploymentRepository;
 
+    @Mock
+    private com.velorix.forgeos.deployment.application.DeploymentRunnerService deploymentRunnerService;
+
     private DeploymentApplicationService service;
 
     @BeforeEach
     void setUp() {
-        service = new DeploymentApplicationService(deploymentRepository);
+        service = new DeploymentApplicationService(deploymentRepository, deploymentRunnerService);
     }
 
     @Test

@@ -24,11 +24,14 @@ class AgentTaskApplicationServiceTest {
     @Mock
     private AgentTaskRepository agentTaskRepository;
 
+    @Mock
+    private com.velorix.forgeos.ai.application.AgentTaskRunnerService agentTaskRunnerService;
+
     private AgentTaskApplicationService service;
 
     @BeforeEach
     void setUp() {
-        service = new AgentTaskApplicationService(agentTaskRepository);
+        service = new AgentTaskApplicationService(agentTaskRepository, agentTaskRunnerService);
     }
 
     @Test

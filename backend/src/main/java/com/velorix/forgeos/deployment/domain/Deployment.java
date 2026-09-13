@@ -86,4 +86,9 @@ public class Deployment extends AbstractAuditableEntity {
     public Instant getDeployedAt() {
         return deployedAt;
     }
+
+    public void updateStatus(DeploymentStatus status, int durationSeconds) {
+        this.status = status;
+        this.durationSeconds = durationSeconds;
+    }
 }

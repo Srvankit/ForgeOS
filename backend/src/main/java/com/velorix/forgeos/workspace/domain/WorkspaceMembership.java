@@ -51,4 +51,13 @@ public class WorkspaceMembership extends AbstractAuditableEntity {
     public MembershipStatus getStatus() {
         return status;
     }
+
+    public void disable() {
+        this.status = MembershipStatus.DISABLED;
+    }
+
+    public void reactivate(WorkspaceRole role) {
+        this.status = MembershipStatus.ACTIVE;
+        this.role = role;
+    }
 }

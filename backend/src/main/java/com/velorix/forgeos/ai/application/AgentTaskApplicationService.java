@@ -13,9 +13,14 @@ import java.util.UUID;
 public class AgentTaskApplicationService {
 
     private final AgentTaskRepository agentTaskRepository;
+    private final AgentTaskRunnerService agentTaskRunnerService;
 
-    public AgentTaskApplicationService(AgentTaskRepository agentTaskRepository) {
+    public AgentTaskApplicationService(
+            AgentTaskRepository agentTaskRepository,
+            AgentTaskRunnerService agentTaskRunnerService
+    ) {
         this.agentTaskRepository = agentTaskRepository;
+        this.agentTaskRunnerService = agentTaskRunnerService;
     }
 
     @Transactional(readOnly = true)
@@ -40,7 +45,12 @@ public class AgentTaskApplicationService {
                 progress,
                 logs
         );
-        return agentTaskRepository.save(task);
+        AgentTask saved = agentTaskRepository.save(task);
+
+        // Trigger autonomous agent execution pipeline
+        agentTaskRunnerService.runTaskAsync(saved.getId(), workspaceId, saved.getAgent(), saved.getTitle());
+
+        return saved;
     }
 
     @Transactional

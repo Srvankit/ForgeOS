@@ -18,6 +18,7 @@ import {
   ChatMessage,
   PROMPT_PRESETS,
   sendChatMessage,
+  streamChatMessage,
 } from '../../services/ai/aiProvider';
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { taskApi, deploymentApi } from '../../services/api/client';
@@ -118,6 +119,7 @@ export function AiWorkspacePage() {
   const [selectedId, setSelectedId] = useState<string>('conv-1');
   const [inputPrompt, setInputPrompt] = useState('');
   const [isGenerating, setIsGenerating] = useState(false);
+  const [currentStage, setCurrentStage] = useState<{ stage: string; message: string } | null>(null);
   const [selectedModel, setSelectedModel] = useState('gemini-1.5-flash');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [toastNotice, setToastNotice] = useState<string | null>(null);
@@ -160,7 +162,7 @@ export function AiWorkspacePage() {
         'core-service',
         'Staging',
         'c7f9e1a',
-        'BUILDING',
+        'RUNNING',
         45
       );
       showToast('Staging verification build triggered successfully!');
@@ -182,7 +184,18 @@ export function AiWorkspacePage() {
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     };
 
-    const updatedMessages = [...activeConv.messages, userMessage];
+    const aiMessageId = `ai-${Date.now()}`;
+    const initialAiMessage: ChatMessage = {
+      id: aiMessageId,
+      sender: 'assistant',
+      content: '',
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      model: AI_MODELS.find((m) => m.id === selectedModel)?.name || 'Forge AI',
+      tokensUsed: 0,
+      recommendations: [],
+    };
+
+    const updatedMessages = [...activeConv.messages, userMessage, initialAiMessage];
 
     setConversations((prev) =>
       prev.map((c) =>
@@ -193,31 +206,73 @@ export function AiWorkspacePage() {
     );
 
     setIsGenerating(true);
+    setCurrentStage({ stage: 'ANALYZING', message: 'Analyzing workspace context...' });
 
     try {
-      const response = await sendChatMessage(prompt, updatedMessages, selectedModel, activeWorkspaceId);
-
-      const aiMessage: ChatMessage = {
-        id: `ai-${Date.now()}`,
-        sender: 'assistant',
-        content: response.text,
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        model: AI_MODELS.find((m) => m.id === selectedModel)?.name || 'Forge AI',
-        tokensUsed: response.tokens,
-        recommendations: response.recommendations,
-      };
-
-      setConversations((prev) =>
-        prev.map((c) =>
-          c.id === activeConv.id
-            ? { ...c, messages: [...updatedMessages, aiMessage] }
-            : c
-        )
+      await streamChatMessage(
+        prompt,
+        [...activeConv.messages, userMessage],
+        selectedModel,
+        activeWorkspaceId,
+        {
+          onStage: (stage) => {
+            setCurrentStage(stage);
+          },
+          onToken: (chunk) => {
+            setConversations((prev) =>
+              prev.map((c) => {
+                if (c.id !== activeConv.id) return c;
+                return {
+                  ...c,
+                  messages: c.messages.map((m) =>
+                    m.id === aiMessageId ? { ...m, content: m.content + chunk } : m
+                  ),
+                };
+              })
+            );
+          },
+          onRecommendations: (recs) => {
+            setConversations((prev) =>
+              prev.map((c) => {
+                if (c.id !== activeConv.id) return c;
+                return {
+                  ...c,
+                  messages: c.messages.map((m) =>
+                    m.id === aiMessageId ? { ...m, recommendations: recs } : m
+                  ),
+                };
+              })
+            );
+          },
+          onDone: (meta) => {
+            setConversations((prev) =>
+              prev.map((c) => {
+                if (c.id !== activeConv.id) return c;
+                return {
+                  ...c,
+                  messages: c.messages.map((m) =>
+                    m.id === aiMessageId
+                      ? {
+                          ...m,
+                          tokensUsed: meta.tokensUsed,
+                          model: AI_MODELS.find((mod) => mod.id === meta.model)?.name || m.model,
+                        }
+                      : m
+                  ),
+                };
+              })
+            );
+          },
+          onError: (err) => {
+            console.error('Streaming error:', err);
+          },
+        }
       );
     } catch {
-      // Graceful fallback
+      // Graceful fallback handled inside streamChatMessage
     } finally {
       setIsGenerating(false);
+      setCurrentStage(null);
     }
   };
 
@@ -476,17 +531,22 @@ export function AiWorkspacePage() {
             ))
           )}
 
-          {isGenerating && (
-            <div className="message ai-message">
-              <span className="ai-avatar">
+          {isGenerating && currentStage && (
+            <div className="message ai-message" style={{ borderLeft: '3px solid #8b5cf6', background: 'rgba(139, 92, 246, 0.05)' }}>
+              <span className="ai-avatar" style={{ background: 'linear-gradient(135deg, #8b5cf6, #3b82f6)' }}>
                 <Loader2 size={15} className="spin" />
               </span>
               <div>
-                <span className="message-label">
-                  Forge AI <span className="model-pill">Analyzing AST & Telemetry...</span>
-                </span>
-                <p style={{ color: 'var(--muted)', fontStyle: 'italic', marginTop: '0.3rem' }}>
-                  Evaluating repository metrics, traces, and code graphs...
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.2rem' }}>
+                  <span className="message-label" style={{ color: '#a78bfa' }}>
+                    Reasoning Stream
+                  </span>
+                  <span className="model-pill" style={{ background: 'rgba(139, 92, 246, 0.2)', color: '#c4b5fd' }}>
+                    {currentStage.stage}
+                  </span>
+                </div>
+                <p style={{ color: 'var(--text)', fontSize: '0.82rem', marginTop: '0.2rem' }}>
+                  {currentStage.message}
                 </p>
               </div>
             </div>

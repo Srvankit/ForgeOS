@@ -52,6 +52,13 @@ public class AdminController {
             List<AuditLog> auditLogs
     ) {}
 
+    public record InviteMemberRequest(
+            @jakarta.validation.constraints.NotNull UUID workspaceId,
+            @jakarta.validation.constraints.NotBlank String email,
+            String name,
+            String role
+    ) {}
+
     @GetMapping
     @Operation(summary = "Get admin members list and workspace audit logs")
     public AdminSummary getAdminOverview(
@@ -60,5 +67,46 @@ public class AdminController {
     ) {
         workspaceAccessService.requireRole(user, workspaceId, WorkspaceRole.ADMIN);
         return adminApplicationService.getAdminOverview(workspaceId);
+    }
+
+    @PostMapping("/invite")
+    @Operation(summary = "Invite a new member to the workspace")
+    public WorkspaceMember inviteMember(
+            @AuthenticationPrincipal AuthenticatedUser user,
+            @jakarta.validation.Valid @RequestBody InviteMemberRequest request
+    ) {
+        workspaceAccessService.requireRole(user, request.workspaceId(), WorkspaceRole.ADMIN);
+        return adminApplicationService.inviteMember(
+                request.workspaceId(),
+                request.email(),
+                request.name(),
+                request.role() != null ? request.role() : "DEVELOPER",
+                user != null ? user.userId() : null
+        );
+    }
+
+    @DeleteMapping("/members/{memberUserId}")
+    @Operation(summary = "Remove a member from the workspace")
+    public org.springframework.http.ResponseEntity<Void> removeMember(
+            @AuthenticationPrincipal AuthenticatedUser user,
+            @RequestParam UUID workspaceId,
+            @PathVariable UUID memberUserId
+    ) {
+        workspaceAccessService.requireRole(user, workspaceId, WorkspaceRole.ADMIN);
+        adminApplicationService.removeMember(workspaceId, memberUserId, user != null ? user.userId() : null);
+        return org.springframework.http.ResponseEntity.noContent().build();
+    }
+
+    @GetMapping(value = "/audit-logs/export", produces = "text/csv")
+    @Operation(summary = "Export workspace audit logs as CSV")
+    public org.springframework.http.ResponseEntity<String> exportAuditLogs(
+            @AuthenticationPrincipal AuthenticatedUser user,
+            @RequestParam UUID workspaceId
+    ) {
+        workspaceAccessService.requireRole(user, workspaceId, WorkspaceRole.ADMIN);
+        String csvData = adminApplicationService.exportAuditLogsCsv(workspaceId);
+        return org.springframework.http.ResponseEntity.ok()
+                .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"audit-logs-" + workspaceId + ".csv\"")
+                .body(csvData);
     }
 }

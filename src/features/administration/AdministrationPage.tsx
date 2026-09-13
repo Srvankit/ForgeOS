@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Users, UserPlus, ScrollText, X, Trash2, CheckCircle2 } from 'lucide-react';
+import { Users, UserPlus, ScrollText, X, Trash2, CheckCircle2, Download, ShieldCheck } from 'lucide-react';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { adminApi } from '../../services/api/client';
 import type { AdminSummary } from '../../services/api/types';
@@ -12,60 +12,101 @@ export function AdministrationPage() {
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [inviteName, setInviteName] = useState('');
   const [inviteEmail, setInviteEmail] = useState('');
-  const [inviteRole, setInviteRole] = useState<'ADMIN' | 'MEMBER'>('MEMBER');
+  const [inviteRole, setInviteRole] = useState<string>('DEVELOPER');
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [toastNotice, setToastNotice] = useState<string | null>(null);
 
-  useEffect(() => {
+  const fetchAdminData = () => {
     if (!activeWorkspaceId) return;
     adminApi.getAdmin(activeWorkspaceId).then((res) => {
       setData(res);
       setLoading(false);
     });
-  }, [activeWorkspaceId]);
-
-  const handleInvite = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!inviteEmail.trim()) return;
-
-    if (data) {
-      const newMember = {
-        userId: `u-${Date.now()}`,
-        name: inviteName || inviteEmail.split('@')[0],
-        email: inviteEmail,
-        role: inviteRole,
-        joinedAt: new Date().toISOString(),
-      };
-
-      const newLog = {
-        id: `log-${Date.now()}`,
-        actorEmail: 'maya@velorix.com',
-        action: 'workspace.member.invite',
-        resource: `User: ${inviteEmail}`,
-        timestamp: new Date().toISOString(),
-        ipAddress: '192.168.1.100',
-      };
-
-      setData({
-        ...data,
-        members: [...data.members, newMember],
-        auditLogs: [newLog, ...data.auditLogs],
-      });
-    }
-
-    setToastNotice(`Invited ${inviteEmail} as ${inviteRole}. Invitation email dispatched.`);
-    setInviteName('');
-    setInviteEmail('');
-    setShowInviteModal(false);
-    setTimeout(() => setToastNotice(null), 4000);
   };
 
-  const handleRemoveMember = (userId: string, email: string) => {
-    if (data) {
-      setData({
-        ...data,
-        members: data.members.filter((m) => m.userId !== userId),
-      });
+  useEffect(() => {
+    fetchAdminData();
+  }, [activeWorkspaceId]);
+
+  const handleInvite = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!inviteEmail.trim() || !activeWorkspaceId) return;
+    setIsSubmitting(true);
+
+    try {
+      const member = await adminApi.inviteMember(
+        activeWorkspaceId,
+        inviteEmail.trim(),
+        inviteName.trim(),
+        inviteRole
+      );
+
+      if (data) {
+        const newLog = {
+          id: `log-${Date.now()}`,
+          actorEmail: 'admin@forgeos.local',
+          action: 'WORKSPACE_MEMBER_INVITED',
+          resource: `User: ${inviteEmail}`,
+          timestamp: new Date().toISOString(),
+          ipAddress: '127.0.0.1',
+        };
+
+        setData({
+          ...data,
+          members: [...data.members.filter((m) => m.email !== member.email), member],
+          auditLogs: [newLog, ...data.auditLogs],
+        });
+      }
+
+      setToastNotice(`Invited ${inviteEmail} as ${inviteRole}. Permissions provisioned.`);
+      setInviteName('');
+      setInviteEmail('');
+      setShowInviteModal(false);
+    } catch (err) {
+      console.error('Failed to invite member:', err);
+      setToastNotice(`Failed to invite member: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setIsSubmitting(false);
+      setTimeout(() => setToastNotice(null), 4000);
+    }
+  };
+
+  const handleRemoveMember = async (userId: string, email: string) => {
+    if (!activeWorkspaceId) return;
+    try {
+      await adminApi.removeMember(activeWorkspaceId, userId);
+      if (data) {
+        setData({
+          ...data,
+          members: data.members.filter((m) => m.userId !== userId),
+        });
+      }
       setToastNotice(`Member ${email} removed from workspace.`);
+    } catch (err) {
+      console.error('Failed to remove member:', err);
+      setToastNotice(`Failed to remove member.`);
+    }
+    setTimeout(() => setToastNotice(null), 3000);
+  };
+
+  const handleExportAuditLogs = async () => {
+    if (!activeWorkspaceId) return;
+    try {
+      const csv = await adminApi.exportAuditLogs(activeWorkspaceId);
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.setAttribute('href', url);
+      link.setAttribute('download', `forgeos-audit-logs-${activeWorkspaceId.substring(0, 8)}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      setToastNotice('Audit logs exported successfully.');
+      setTimeout(() => setToastNotice(null), 3000);
+    } catch (err) {
+      console.error('Failed to export audit logs:', err);
+      setToastNotice('Failed to export audit logs.');
       setTimeout(() => setToastNotice(null), 3000);
     }
   };
@@ -136,9 +177,18 @@ export function AdministrationPage() {
 
         {/* Audit Logs */}
         <div className="panel p-6 rounded-xl border border-zinc-800 space-y-4">
-          <h3 className="text-sm font-bold text-white flex items-center gap-2">
-            <ScrollText size={16} className="text-purple-400" /> Enterprise Audit Logs
-          </h3>
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-bold text-white flex items-center gap-2">
+              <ScrollText size={16} className="text-purple-400" /> Enterprise Audit Logs ({data.auditLogs.length})
+            </h3>
+            <button
+              onClick={handleExportAuditLogs}
+              className="quiet-button inline-flex items-center gap-2 px-3 py-1.5 text-xs font-medium text-zinc-300 hover:text-white"
+              title="Export all logs as CSV"
+            >
+              <Download size={14} className="text-indigo-400" /> Export CSV
+            </button>
+          </div>
 
           <div className="divide-y divide-zinc-800 font-mono text-xs">
             {data.auditLogs.map((log) => (
@@ -201,11 +251,12 @@ export function AdministrationPage() {
                 <label className="block text-zinc-300 font-medium mb-1">RBAC Role</label>
                 <select
                   value={inviteRole}
-                  onChange={(e) => setInviteRole(e.target.value as typeof inviteRole)}
+                  onChange={(e) => setInviteRole(e.target.value)}
                   className="w-full px-3 py-2 bg-zinc-800 border border-zinc-700 rounded-lg text-white"
                 >
-                  <option value="MEMBER">MEMBER (Can create projects, view telemetry)</option>
-                  <option value="ADMIN">ADMIN (Can deploy pipelines & manage configs)</option>
+                  <option value="DEVELOPER">DEVELOPER (Write code, create branches, run tasks)</option>
+                  <option value="ADMIN">ADMIN (Manage members, secrets, cloud deployments)</option>
+                  <option value="VIEWER">VIEWER (Read-only access to repos and analytics)</option>
                 </select>
               </div>
 
@@ -217,8 +268,8 @@ export function AdministrationPage() {
                 >
                   Cancel
                 </button>
-                <button type="submit" className="primary-button px-4 py-2">
-                  Send Invite
+                <button type="submit" disabled={isSubmitting} className="primary-button px-4 py-2">
+                  {isSubmitting ? 'Sending...' : 'Send Invite'}
                 </button>
               </div>
             </form>

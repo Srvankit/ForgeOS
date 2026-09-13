@@ -1,9 +1,16 @@
-import { useState, useEffect } from 'react';
-import { Rocket, GitCommit, CheckCircle2, RotateCcw, Play, X } from 'lucide-react';
+import { useState, useEffect, useCallback } from 'react';
+import { Rocket, GitCommit, CheckCircle2, RotateCcw, Play, X, Loader2, AlertTriangle, Terminal } from 'lucide-react';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { deploymentApi } from '../../services/api/client';
 import type { DeploymentRecord } from '../../services/api/types';
 import { useWorkspace } from '../../context/WorkspaceContext';
+import { useWorkspaceEvents, type WorkspaceStreamEvent } from '../../hooks/useWorkspaceEvents';
+
+interface LiveStepLog {
+  stage: string;
+  log: string;
+  timestamp: string;
+}
 
 export function DeploymentsPage() {
   const { activeWorkspaceId } = useWorkspace();
@@ -14,6 +21,8 @@ export function DeploymentsPage() {
   const [environment, setEnvironment] = useState<'Production' | 'Staging' | 'Preview'>('Production');
   const [branch, setBranch] = useState('main');
   const [notice, setNotice] = useState<string | null>(null);
+  const [liveLogsByDeployment, setLiveLogsByDeployment] = useState<Record<string, LiveStepLog[]>>({});
+  const [activeLogDeploymentId, setActiveLogDeploymentId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!activeWorkspaceId) return;
@@ -23,6 +32,39 @@ export function DeploymentsPage() {
       setLoading(false);
     });
   }, [activeWorkspaceId]);
+
+  // Real-time SSE listener
+  const handleWorkspaceEvent = useCallback((event: WorkspaceStreamEvent) => {
+    if (event.type.startsWith('deployment:')) {
+      const { deploymentId, status, durationSeconds, stage, log } = event.data;
+      if (!deploymentId) return;
+
+      if (log && stage) {
+        setLiveLogsByDeployment((prev) => ({
+          ...prev,
+          [deploymentId]: [
+            ...(prev[deploymentId] || []),
+            { stage, log, timestamp: new Date().toLocaleTimeString() },
+          ],
+        }));
+      }
+
+      setDeployments((prev) =>
+        prev.map((d) => {
+          if (d.id === deploymentId) {
+            return {
+              ...d,
+              status: status ?? d.status,
+              duration: durationSeconds ? `${durationSeconds}s` : d.duration,
+            };
+          }
+          return d;
+        })
+      );
+    }
+  }, []);
+
+  useWorkspaceEvents(handleWorkspaceEvent);
 
   const handleTrigger = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -34,13 +76,20 @@ export function DeploymentsPage() {
         targetProject,
         environment,
         hash,
-        'SUCCESS',
-        78
+        'RUNNING',
+        0
       );
       setDeployments([created, ...deployments]);
+      setActiveLogDeploymentId(created.id);
+      setLiveLogsByDeployment((prev) => ({
+        ...prev,
+        [created.id]: [
+          { stage: 'INIT', log: `Triggered deployment pipeline for ${targetProject} on ${environment}...`, timestamp: new Date().toLocaleTimeString() },
+        ],
+      }));
       setShowModal(false);
-      setNotice(`Pipeline triggered successfully for ${targetProject} on ${environment}. Zero-downtime deployment finished.`);
-      setTimeout(() => setNotice(null), 5000);
+      setNotice(`Pipeline triggered for ${targetProject} on ${environment}. Live build runner active.`);
+      setTimeout(() => setNotice(null), 6000);
     } catch (err) {
       console.warn('Deployment trigger error, using fallback:', err);
     }
@@ -55,7 +104,7 @@ export function DeploymentsPage() {
     <>
       <PageHeader
         title="Deployments & Pipelines"
-        description="CI/CD build pipelines, live environment targets, and instant zero-downtime rollbacks."
+        description="Live CI/CD build pipelines, async container runners, and instant zero-downtime rollbacks."
       />
 
       {notice && (
@@ -67,6 +116,35 @@ export function DeploymentsPage() {
           <button onClick={() => setNotice(null)} className="text-zinc-400 hover:text-white">
             <X size={14} />
           </button>
+        </div>
+      )}
+
+      {/* Live Runner Terminal Drawer when a deployment is active */}
+      {activeLogDeploymentId && (
+        <div className="mb-6 panel rounded-xl border border-indigo-500/30 bg-zinc-950/80 p-4 font-mono text-xs">
+          <div className="flex items-center justify-between border-b border-zinc-800 pb-2 mb-3">
+            <div className="flex items-center gap-2 text-indigo-400 font-bold">
+              <Terminal size={14} />
+              <span>Live Pipeline Runner Stream (ID: {activeLogDeploymentId.slice(0, 8)})</span>
+            </div>
+            <button
+              onClick={() => setActiveLogDeploymentId(null)}
+              className="text-zinc-400 hover:text-white text-xs"
+            >
+              Close Stream
+            </button>
+          </div>
+          <div className="space-y-1.5 max-h-48 overflow-y-auto">
+            {(liveLogsByDeployment[activeLogDeploymentId] || [
+              { stage: 'INIT', log: 'Listening to pipeline execution runner stream...', timestamp: new Date().toLocaleTimeString() }
+            ]).map((l, i) => (
+              <div key={i} className="flex items-start gap-2 text-zinc-300">
+                <span className="text-zinc-500">[{l.timestamp}]</span>
+                <span className="text-indigo-400 font-semibold">[{l.stage}]</span>
+                <span>{l.log}</span>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
@@ -90,8 +168,20 @@ export function DeploymentsPage() {
             deployments.map((dep) => (
               <div key={dep.id} className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-zinc-800/20 transition-colors">
                 <div className="flex items-start gap-3">
-                  <div className="w-8 h-8 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 mt-1">
-                    <CheckCircle2 size={16} />
+                  <div className={`w-8 h-8 rounded-full flex items-center justify-center mt-1 border ${
+                    dep.status === 'RUNNING' || dep.status === 'PENDING'
+                      ? 'bg-amber-500/10 border-amber-500/30 text-amber-400'
+                      : dep.status === 'FAILED'
+                      ? 'bg-rose-500/10 border-rose-500/30 text-rose-400'
+                      : 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400'
+                  }`}>
+                    {dep.status === 'RUNNING' || dep.status === 'PENDING' ? (
+                      <Loader2 size={16} className="animate-spin" />
+                    ) : dep.status === 'FAILED' ? (
+                      <AlertTriangle size={16} />
+                    ) : (
+                      <CheckCircle2 size={16} />
+                    )}
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
@@ -102,6 +192,15 @@ export function DeploymentsPage() {
                           : 'bg-zinc-800 text-zinc-300 border-zinc-700'
                       }`}>
                         {dep.environment}
+                      </span>
+                      <span className={`text-[10px] px-2 py-0.5 rounded-full font-mono font-bold ${
+                        dep.status === 'RUNNING' || dep.status === 'PENDING'
+                          ? 'bg-amber-500/20 text-amber-300'
+                          : dep.status === 'FAILED'
+                          ? 'bg-rose-500/20 text-rose-300'
+                          : 'bg-emerald-500/20 text-emerald-300'
+                      }`}>
+                        {dep.status}
                       </span>
                     </div>
                     <div className="flex items-center gap-3 text-xs text-zinc-400 mt-1 font-mono">
@@ -114,6 +213,12 @@ export function DeploymentsPage() {
                 </div>
 
                 <div className="flex items-center gap-3 self-end md:self-center">
+                  <button
+                    onClick={() => setActiveLogDeploymentId(dep.id)}
+                    className="quiet-button px-3 py-1 text-xs flex items-center gap-1 text-zinc-300 hover:text-white"
+                  >
+                    <Terminal size={12} /> View Logs
+                  </button>
                   <button
                     onClick={() => handleRollback(dep.projectName, dep.environment)}
                     className="quiet-button px-3 py-1 text-xs flex items-center gap-1 text-zinc-300 hover:text-white"

@@ -11,9 +11,16 @@ import type {
   IntegrationItem,
   BillingDetails,
   AdminSummary,
+  WorkspaceMember,
   AuthResponse,
   AiChatRequest,
   AiChatResponse,
+  GitFileNode,
+  GitCommitItem,
+  GitFileBlob,
+  PullRequestResult,
+  CheckoutSessionResponse,
+  CustomerPortalResponse,
 } from './types';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '/api/v1';
@@ -214,6 +221,69 @@ export const repositoryApi = {
       getRepositoriesMock
     );
   },
+  getRepositoryTree(repoId: string, branch: string = 'main', path: string = ''): Promise<GitFileNode[]> {
+    return withFallback(
+      () => apiClient.get<GitFileNode[]>(`/repositories/${repoId}/tree?branch=${branch}&path=${path}`),
+      async (): Promise<GitFileNode[]> => [
+        { path: 'src', name: 'src', type: 'dir', size: 0, lastModified: '2 hours ago' },
+        { path: 'src/index.ts', name: 'index.ts', type: 'file', size: 1420, lastModified: '2 hours ago' },
+        { path: 'src/app.tsx', name: 'app.tsx', type: 'file', size: 3890, lastModified: '3 hours ago' },
+        { path: 'package.json', name: 'package.json', type: 'file', size: 1080, lastModified: '1 day ago' },
+        { path: 'README.md', name: 'README.md', type: 'file', size: 2400, lastModified: '3 days ago' },
+      ]
+    );
+  },
+  getRepositoryCommits(repoId: string, branch: string = 'main'): Promise<GitCommitItem[]> {
+    return withFallback(
+      () => apiClient.get<GitCommitItem[]>(`/repositories/${repoId}/commits?branch=${branch}`),
+      async (): Promise<GitCommitItem[]> => [
+        { commitHash: 'c7f9e1a', message: 'feat: implement token bucket rate limiting', author: 'Alex Mercer', timestamp: new Date().toISOString(), branch },
+        { commitHash: 'b4e2d8c', message: 'fix: align database connection pool timeout parameters', author: 'Sarah Lin', timestamp: new Date(Date.now() - 3600000 * 12).toISOString(), branch },
+        { commitHash: 'a9d1c3f', message: 'chore: upgrade spring boot dependencies to 3.3.4', author: 'David Kim', timestamp: new Date(Date.now() - 3600000 * 36).toISOString(), branch },
+      ]
+    );
+  },
+  getRepositoryBlob(repoId: string, path: string, branch: string = 'main'): Promise<GitFileBlob> {
+    return withFallback(
+      () => apiClient.get<GitFileBlob>(`/repositories/${repoId}/blob?path=${encodeURIComponent(path)}&branch=${branch}`),
+      async (): Promise<GitFileBlob> => ({
+        path,
+        content: path.endsWith('.json')
+          ? '{\n  "name": "forgeos-core",\n  "version": "1.0.0",\n  "private": true\n}'
+          : '// ForgeOS Core Engine\nexport function bootstrap() {\n  return { status: "ONLINE", port: 8080 };\n}',
+        language: path.endsWith('.json') ? 'json' : 'typescript',
+        size: 140,
+      })
+    );
+  },
+  createAiPullRequest(
+    repoId: string,
+    workspaceId: string,
+    branchName: string,
+    title: string,
+    description: string,
+    diffContent?: string
+  ): Promise<PullRequestResult> {
+    return withFallback(
+      () =>
+        apiClient.post<PullRequestResult>(`/repositories/${repoId}/pull-requests`, {
+          workspaceId,
+          branchName,
+          title,
+          description,
+          diffContent: diffContent || '',
+        }),
+      async (): Promise<PullRequestResult> => ({
+        prNumber: `#${Math.floor(Math.random() * 800) + 100}`,
+        title,
+        sourceBranch: branchName || 'forge-ai/patch-01',
+        targetBranch: 'main',
+        url: `https://github.com/velorix/forgeos-service/pull/142`,
+        status: 'OPEN',
+        createdAt: new Date().toISOString(),
+      })
+    );
+  },
 };
 
 export const documentationApi = {
@@ -285,7 +355,7 @@ export const deploymentApi = {
     projectName: string,
     environment: 'Production' | 'Staging' | 'Preview' = 'Production',
     commitHash?: string,
-    status: 'SUCCESS' | 'BUILDING' | 'FAILED' = 'SUCCESS',
+    status: 'SUCCESS' | 'BUILDING' | 'RUNNING' | 'PENDING' | 'FAILED' | 'ROLLED_BACK' = 'RUNNING',
     durationSeconds?: number
   ): Promise<DeploymentRecord> {
     return withFallback(
@@ -337,6 +407,60 @@ export const billingApi = {
       getBillingMock
     );
   },
+  createCheckoutSession(
+    workspaceId: string,
+    tier: string,
+    successUrl?: string,
+    cancelUrl?: string
+  ): Promise<CheckoutSessionResponse> {
+    return withFallback(
+      () =>
+        apiClient.post<CheckoutSessionResponse>('/billing/checkout-session', {
+          workspaceId,
+          tier,
+          successUrl: successUrl || window.location.href,
+          cancelUrl: cancelUrl || window.location.href,
+        }),
+      async (): Promise<CheckoutSessionResponse> => ({
+        sessionId: `cs_test_${Date.now()}`,
+        url: `/billing?session_id=mock_${Date.now()}&tier=${encodeURIComponent(tier)}`,
+        status: 'CREATED',
+      })
+    );
+  },
+  getCustomerPortal(workspaceId: string, returnUrl?: string): Promise<CustomerPortalResponse> {
+    return withFallback(
+      () =>
+        apiClient.post<CustomerPortalResponse>(
+          `/billing/customer-portal?workspaceId=${workspaceId}&returnUrl=${encodeURIComponent(returnUrl || window.location.href)}`
+        ),
+      async (): Promise<CustomerPortalResponse> => ({
+        url: 'https://billing.stripe.com/p/session/mock_portal_preview',
+        status: 'ACTIVE',
+      })
+    );
+  },
+  upgradePlan(workspaceId: string, tier: string): Promise<BillingDetails> {
+    return withFallback(
+      () =>
+        apiClient.post<BillingDetails>('/billing/upgrade', {
+          workspaceId,
+          tier,
+        }),
+      async (): Promise<BillingDetails> => ({
+        currentPlan: tier,
+        seatsUsed: 14,
+        seatsTotal: tier.toLowerCase().includes('enterprise') ? 25 : 10,
+        aiTokensUsed: 1420000,
+        aiTokensLimit: tier.toLowerCase().includes('enterprise') ? 10000000 : 4000000,
+        buildMinutesUsed: 3420,
+        buildMinutesLimit: tier.toLowerCase().includes('enterprise') ? 15000 : 5000,
+        invoiceHistory: [
+          { id: `INV-${Date.now()}`, amount: '$499.00', status: 'PAID', date: new Date().toISOString() },
+        ],
+      })
+    );
+  },
 };
 
 export const adminApi = {
@@ -344,6 +468,42 @@ export const adminApi = {
     return withFallback(
       () => apiClient.get<AdminSummary>(`/administration?workspaceId=${workspaceId}`),
       getAdminMock
+    );
+  },
+  inviteMember(
+    workspaceId: string,
+    email: string,
+    name?: string,
+    role: string = 'DEVELOPER'
+  ): Promise<WorkspaceMember> {
+    return withFallback(
+      () =>
+        apiClient.post<WorkspaceMember>('/administration/invite', {
+          workspaceId,
+          email,
+          name,
+          role,
+        }),
+      async (): Promise<WorkspaceMember> => ({
+        userId: `usr-${Date.now()}`,
+        email,
+        name: name || email.split('@')[0],
+        role: role as any,
+        joinedAt: new Date().toISOString(),
+      })
+    );
+  },
+  removeMember(workspaceId: string, memberUserId: string): Promise<void> {
+    return withFallback(
+      () => apiClient.delete<void>(`/administration/members/${memberUserId}?workspaceId=${workspaceId}`),
+      async (): Promise<void> => {}
+    );
+  },
+  exportAuditLogs(workspaceId: string): Promise<string> {
+    return withFallback(
+      () => apiClient.get<string>(`/administration/audit-logs/export?workspaceId=${workspaceId}`),
+      async (): Promise<string> =>
+        `ID,Actor,Action,Resource,Timestamp,IP Address\n"log-101","alex@velorix.com","USER_INVITED","USER: usr-99","${new Date().toISOString()}","127.0.0.1"\n"log-102","sarah@velorix.com","DEPLOYMENT_TRIGGERED","PROD: srv-01","${new Date(Date.now() - 3600000).toISOString()}","127.0.0.1"`
     );
   },
 };
