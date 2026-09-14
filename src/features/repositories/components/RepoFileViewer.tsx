@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import {
   Folder,
-  FolderOpen,
   FileCode,
   GitBranch,
   GitCommit,
@@ -31,7 +30,7 @@ export function RepoFileViewer({
   onOpenPrModal,
 }: RepoFileViewerProps) {
   const [activeTab, setActiveTab] = useState<'files' | 'commits'>('files');
-  const [branch, setBranch] = useState(defaultBranch);
+  const [branch] = useState(defaultBranch);
   const [tree, setTree] = useState<GitFileNode[]>([]);
   const [commits, setCommits] = useState<GitCommitItem[]>([]);
   const [selectedFile, setSelectedFile] = useState<string>('src/index.ts');

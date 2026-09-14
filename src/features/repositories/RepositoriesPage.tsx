@@ -7,7 +7,6 @@ import {
   ExternalLink,
   Plus,
   Search,
-  ShieldCheck,
   X,
   Code,
   Sparkles,
@@ -55,8 +54,8 @@ export function RepositoriesPage() {
   // Real-time SSE listener
   const handleWorkspaceEvent = useCallback((event: WorkspaceStreamEvent) => {
     if (event.type === 'vcs:pull_request_created') {
-      const { repoName, prNumber, prUrl } = event.data;
-      setToastNotice(`AI Pull Request ${prNumber} opened on ${repoName}!`);
+      const { repoName, prNumber } = event.data as { repoName?: string; prNumber?: number };
+      setToastNotice(`AI Pull Request ${prNumber ?? 'new'} opened on ${repoName ?? 'repository'}!`);
       setTimeout(() => setToastNotice(null), 5000);
     }
   }, []);

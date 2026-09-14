@@ -36,7 +36,13 @@ export function DeploymentsPage() {
   // Real-time SSE listener
   const handleWorkspaceEvent = useCallback((event: WorkspaceStreamEvent) => {
     if (event.type.startsWith('deployment:')) {
-      const { deploymentId, status, durationSeconds, stage, log } = event.data;
+      const { deploymentId, status, durationSeconds, stage, log } = event.data as {
+        deploymentId?: string;
+        status?: DeploymentRecord['status'];
+        durationSeconds?: number;
+        stage?: string;
+        log?: string;
+      };
       if (!deploymentId) return;
 
       if (log && stage) {

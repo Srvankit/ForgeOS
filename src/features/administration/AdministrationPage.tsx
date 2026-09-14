@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react';
-import { Users, UserPlus, ScrollText, X, Trash2, CheckCircle2, Download, ShieldCheck } from 'lucide-react';
+import { useState, useEffect, useCallback } from 'react';
+import { Users, UserPlus, ScrollText, X, Trash2, CheckCircle2, Download } from 'lucide-react';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { adminApi } from '../../services/api/client';
 import type { AdminSummary } from '../../services/api/types';
@@ -16,17 +16,17 @@ export function AdministrationPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [toastNotice, setToastNotice] = useState<string | null>(null);
 
-  const fetchAdminData = () => {
+  const fetchAdminData = useCallback(() => {
     if (!activeWorkspaceId) return;
     adminApi.getAdmin(activeWorkspaceId).then((res) => {
       setData(res);
       setLoading(false);
     });
-  };
+  }, [activeWorkspaceId]);
 
   useEffect(() => {
     fetchAdminData();
-  }, [activeWorkspaceId]);
+  }, [fetchAdminData]);
 
   const handleInvite = async (e: React.FormEvent) => {
     e.preventDefault();
