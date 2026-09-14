@@ -198,8 +198,8 @@ export function DashboardPage() {
       </div>
 
             <div className="three-col">
-        <HealthPanel />
-        <AiSummary />
+        <HealthPanel health={data.systemHealth} />
+        <AiSummary summary={data.aiSummary} />
         <QuickActions />
       </div>
     </div>
@@ -314,7 +314,7 @@ function ProjectPanel({
   );
 }
 
-function HealthPanel() {
+function HealthPanel({ health }: { health: DashboardResponse['systemHealth'] }) {
   return (
     <section className="panel small-panel">
       <PanelTitle
@@ -326,41 +326,33 @@ function HealthPanel() {
 
       <div className="health-score">
         <div className="health-number">
-          98<span>%</span>
+          {health.scorePercent}<span>%</span>
         </div>
 
         <span className="health-label">
-          All systems operational
+          {health.status === 'operational' ? 'All systems operational' : `System status: ${health.status}`}
         </span>
       </div>
 
       <div className="health-bars">
-        <span style={{ width: '98%' }} />
-        <span style={{ width: '94%' }} />
-        <span style={{ width: '99%' }} />
+        {health.services.slice(0, 3).map((service) => (
+          <span key={service.name} style={{ width: `${service.healthPercent}%` }} />
+        ))}
       </div>
 
       <div className="health-meta">
-        <span>
-          <i className="health-dot green" />
-          API Gateway
-        </span>
-
-        <span>
-          <i className="health-dot green" />
-          Web app
-        </span>
-
-        <span>
-          <i className="health-dot green" />
-          Workers
-        </span>
+        {health.services.slice(0, 3).map((service) => (
+          <span key={service.name}>
+            <i className={`health-dot ${service.status === 'operational' ? 'green' : 'amber'}`} />
+            {service.name}
+          </span>
+        ))}
       </div>
     </section>
   );
 }
 
-function AiSummary() {
+function AiSummary({ summary }: { summary: DashboardResponse['aiSummary'] }) {
   return (
     <section className="panel small-panel ai-summary">
       <PanelTitle
@@ -373,18 +365,18 @@ function AiSummary() {
       <div className="ai-usage">
         <div className="usage-ring">
           <span>
-            68
+            {summary.utilizationPercent}
             <small>%</small>
           </span>
         </div>
 
         <div>
-          <strong>On track this month</strong>
-          <small>6,820 credits used</small>
+          <strong>{summary.status.replace('_', ' ')}</strong>
+          <small>{summary.creditsUsed.toLocaleString()} credits used</small>
 
           <span className="ai-caption">
             <ArrowUpRight size={13} />
-            12.6% vs last month
+            {summary.changePercent}% vs last month
           </span>
         </div>
       </div>
@@ -395,7 +387,7 @@ function AiSummary() {
           Forge AI
         </span>
 
-        <span className="mono">8.2k tokens</span>
+        <span className="mono">{summary.tokenUsage.toLocaleString()} tokens</span>
       </div>
     </section>
   );

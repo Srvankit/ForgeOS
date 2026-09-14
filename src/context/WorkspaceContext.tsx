@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, useEffect, ReactNode, useCallback } from 'react';
-import { workspaceApi } from '../services/api/client';
+import { AUTH_CHANGED_EVENT, workspaceApi } from '../services/api/client';
 import type { WorkspaceItem } from '../services/api/types';
 
 interface WorkspaceContextValue {
@@ -24,6 +24,14 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
 
   const fetchWorkspaces = useCallback(async () => {
+    if (!localStorage.getItem('forgeos.accessToken')) {
+      setWorkspaces([]);
+      setActiveWorkspaceIdState('');
+      setIsLoading(false);
+      return;
+    }
+
+    setIsLoading(true);
     try {
       const data = await workspaceApi.listWorkspaces();
       setWorkspaces(data);
@@ -36,7 +44,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         localStorage.setItem(ACTIVE_WS_KEY, selectedId);
       }
     } catch (err) {
-      console.warn('Failed to load workspaces, using fallback:', err);
+      console.error('Failed to load workspaces:', err);
+      setWorkspaces([]);
+      setActiveWorkspaceIdState('');
     } finally {
       setIsLoading(false);
     }
@@ -44,6 +54,16 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     fetchWorkspaces();
+    const onAuthChanged = () => {
+      if (localStorage.getItem('forgeos.accessToken')) {
+        void fetchWorkspaces();
+      } else {
+        setWorkspaces([]);
+        setActiveWorkspaceIdState('');
+      }
+    };
+    window.addEventListener(AUTH_CHANGED_EVENT, onAuthChanged);
+    return () => window.removeEventListener(AUTH_CHANGED_EVENT, onAuthChanged);
   }, [fetchWorkspaces]);
 
   const setActiveWorkspaceId = useCallback((id: string) => {

@@ -27,13 +27,32 @@ export function getApiBaseUrl(): string {
   const envUrl = import.meta.env.VITE_API_BASE_URL;
   if (!envUrl || envUrl.trim() === '') return '/api/v1';
   const trimmed = envUrl.trim();
-  if (trimmed.startsWith('http://') || trimmed.startsWith('https://') || trimmed.startsWith('/')) {
-    return trimmed.replace(/\/+$/, '');
+  if (trimmed.startsWith('/')) {
+    return trimmed === '/' ? '/api/v1' : trimmed.replace(/\/+$/, '');
   }
-  return `https://${trimmed}`.replace(/\/+$/, '');
+  const url = new URL(
+    trimmed.startsWith('http://') || trimmed.startsWith('https://') ? trimmed : `https://${trimmed}`
+  );
+  const path = url.pathname === '/' ? '/api/v1' : url.pathname.replace(/\/+$/, '');
+  return `${url.origin}${path}`;
 }
 
 export const API_BASE_URL = getApiBaseUrl();
+export const AUTH_CHANGED_EVENT = 'forgeos:auth-changed';
+
+export function notifyAuthChanged(): void {
+  window.dispatchEvent(new Event(AUTH_CHANGED_EVENT));
+}
+
+export function isMockApiEnabled(): boolean {
+  if (import.meta.env.MODE === 'test') {
+    return import.meta.env.VITE_USE_MOCK_API === 'true';
+  }
+
+  const hostname = typeof window !== 'undefined' ? window.location.hostname : '';
+  const isLocal = import.meta.env.DEV || hostname === 'localhost' || hostname === '127.0.0.1';
+  return isLocal && import.meta.env.VITE_USE_MOCK_API === 'true';
+}
 
 export class ApiError extends Error {
   status: number;
@@ -47,9 +66,45 @@ export class ApiError extends Error {
   }
 }
 
+let refreshRequest: Promise<boolean> | null = null;
+
+async function refreshAccessToken(): Promise<boolean> {
+  const refreshToken = window.localStorage.getItem('forgeos.refreshToken');
+  if (!refreshToken) return false;
+
+  if (!refreshRequest) {
+    refreshRequest = fetch(`${API_BASE_URL}/auth/refresh`, {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refreshToken }),
+    })
+      .then(async (response) => {
+        if (!response.ok) return false;
+        const auth = await response.json() as AuthResponse;
+        window.localStorage.setItem('forgeos.accessToken', auth.accessToken);
+        window.localStorage.setItem('forgeos.refreshToken', auth.refreshToken);
+        window.localStorage.setItem('forgeos.user', JSON.stringify({
+          id: auth.user.id,
+          name: auth.user.displayName,
+          email: auth.user.email,
+          role: 'Owner',
+        }));
+        notifyAuthChanged();
+        return true;
+      })
+      .catch(() => false)
+      .finally(() => {
+        refreshRequest = null;
+      });
+  }
+
+  return refreshRequest;
+}
+
 async function request<T>(
   path: string,
   options?: RequestInit,
+  allowRefresh = true,
 ): Promise<T> {
   const headers: Record<string, string> = {
     Accept: 'application/json',
@@ -66,6 +121,15 @@ async function request<T>(
     ...options,
     headers,
   });
+
+  if (
+    response.status === 401 &&
+    allowRefresh &&
+    !path.startsWith('/auth/') &&
+    await refreshAccessToken()
+  ) {
+    return request<T>(path, options, false);
+  }
 
   if (!response.ok) {
     let details: unknown;
@@ -142,15 +206,14 @@ export async function withFallback<T>(
   fetcher: (() => Promise<T>) | Promise<T>,
   fallback: (() => Promise<T> | T) | T
 ): Promise<T> {
-  if (import.meta.env.VITE_USE_MOCK_API === 'true') {
+  if (isMockApiEnabled()) {
     return typeof fallback === 'function' ? (fallback as () => Promise<T> | T)() : fallback;
   }
   try {
     return typeof fetcher === 'function' ? await fetcher() : await fetcher;
   } catch (err) {
-    // If backend is offline or returns error, gracefully fallback
-    console.debug('API unreachable, using resilient local data provider:', err);
-    return typeof fallback === 'function' ? (fallback as () => Promise<T> | T)() : fallback;
+    console.error('API request failed:', err);
+    throw err;
   }
 }
 
@@ -177,7 +240,7 @@ export const authApi = {
 
 export const dashboardApi = {
   getDashboard(workspaceId?: string): Promise<DashboardResponse> {
-    const query = workspaceId ? `?workspaceId=${workspaceId}` : '';
+    const query = workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : '';
     return withFallback(() => apiClient.get<DashboardResponse>(`/dashboard${query}`), getDashboardMock);
   },
 };
@@ -204,7 +267,7 @@ export const workspaceApi = {
 export const projectApi = {
   listProjects(workspaceId: string): Promise<DashboardProject[]> {
     return withFallback(
-      () => apiClient.get<DashboardProject[]>(`/projects?workspaceId=${workspaceId}`),
+      () => apiClient.get<DashboardProject[]>(`/projects?workspaceId=${encodeURIComponent(workspaceId)}`),
       getProjectsMock
     );
   },
@@ -227,7 +290,7 @@ export const projectApi = {
 export const repositoryApi = {
   listRepositories(workspaceId: string): Promise<RepositoryItem[]> {
     return withFallback(
-      () => apiClient.get<RepositoryItem[]>(`/repositories?workspaceId=${workspaceId}`),
+      () => apiClient.get<RepositoryItem[]>(`/repositories?workspaceId=${encodeURIComponent(workspaceId)}`),
       getRepositoriesMock
     );
   },
@@ -299,7 +362,7 @@ export const repositoryApi = {
 export const documentationApi = {
   getDocs(workspaceId: string): Promise<DocArticle[]> {
     return withFallback(
-      () => apiClient.get<DocArticle[]>(`/documentation?workspaceId=${workspaceId}`),
+      () => apiClient.get<DocArticle[]>(`/documentation?workspaceId=${encodeURIComponent(workspaceId)}`),
       getDocsMock
     );
   },
@@ -308,7 +371,7 @@ export const documentationApi = {
 export const analyticsApi = {
   getAnalytics(workspaceId: string): Promise<AnalyticsSummary> {
     return withFallback(
-      () => apiClient.get<AnalyticsSummary>(`/analytics?workspaceId=${workspaceId}`),
+      () => apiClient.get<AnalyticsSummary>(`/analytics?workspaceId=${encodeURIComponent(workspaceId)}`),
       getAnalyticsMock
     );
   },
@@ -317,7 +380,7 @@ export const analyticsApi = {
 export const taskApi = {
   listTasks(workspaceId: string): Promise<AgentTask[]> {
     return withFallback(
-      () => apiClient.get<AgentTask[]>(`/tasks?workspaceId=${workspaceId}`),
+      () => apiClient.get<AgentTask[]>(`/tasks?workspaceId=${encodeURIComponent(workspaceId)}`),
       getTasksMock
     );
   },
@@ -355,7 +418,7 @@ export const taskApi = {
 export const deploymentApi = {
   getDeployments(workspaceId: string): Promise<DeploymentRecord[]> {
     return withFallback(
-      () => apiClient.get<DeploymentRecord[]>(`/deployments?workspaceId=${workspaceId}`),
+      () => apiClient.get<DeploymentRecord[]>(`/deployments?workspaceId=${encodeURIComponent(workspaceId)}`),
       getDeploymentsMock
     );
   },
@@ -395,7 +458,7 @@ export const deploymentApi = {
 export const monitoringApi = {
   getMonitoring(workspaceId: string): Promise<SystemTelemetry> {
     return withFallback(
-      () => apiClient.get<SystemTelemetry>(`/monitoring?workspaceId=${workspaceId}`),
+      () => apiClient.get<SystemTelemetry>(`/monitoring?workspaceId=${encodeURIComponent(workspaceId)}`),
       getMonitoringMock
     );
   },
@@ -404,7 +467,7 @@ export const monitoringApi = {
 export const integrationApi = {
   listIntegrations(workspaceId: string): Promise<IntegrationItem[]> {
     return withFallback(
-      () => apiClient.get<IntegrationItem[]>(`/integrations?workspaceId=${workspaceId}`),
+      () => apiClient.get<IntegrationItem[]>(`/integrations?workspaceId=${encodeURIComponent(workspaceId)}`),
       getIntegrationsMock
     );
   },
@@ -413,7 +476,7 @@ export const integrationApi = {
 export const billingApi = {
   getBilling(workspaceId: string): Promise<BillingDetails> {
     return withFallback(
-      () => apiClient.get<BillingDetails>(`/billing?workspaceId=${workspaceId}`),
+      () => apiClient.get<BillingDetails>(`/billing?workspaceId=${encodeURIComponent(workspaceId)}`),
       getBillingMock
     );
   },
@@ -442,7 +505,7 @@ export const billingApi = {
     return withFallback(
       () =>
         apiClient.post<CustomerPortalResponse>(
-          `/billing/customer-portal?workspaceId=${workspaceId}&returnUrl=${encodeURIComponent(returnUrl || window.location.href)}`
+          `/billing/customer-portal?workspaceId=${encodeURIComponent(workspaceId)}&returnUrl=${encodeURIComponent(returnUrl || window.location.href)}`
         ),
       async (): Promise<CustomerPortalResponse> => ({
         url: 'https://billing.stripe.com/p/session/mock_portal_preview',
@@ -476,7 +539,7 @@ export const billingApi = {
 export const adminApi = {
   getAdmin(workspaceId: string): Promise<AdminSummary> {
     return withFallback(
-      () => apiClient.get<AdminSummary>(`/administration?workspaceId=${workspaceId}`),
+      () => apiClient.get<AdminSummary>(`/administration?workspaceId=${encodeURIComponent(workspaceId)}`),
       getAdminMock
     );
   },
@@ -498,20 +561,20 @@ export const adminApi = {
         userId: `usr-${Date.now()}`,
         email,
         name: name || email.split('@')[0],
-        role: role as any,
+        role,
         joinedAt: new Date().toISOString(),
       })
     );
   },
   removeMember(workspaceId: string, memberUserId: string): Promise<void> {
     return withFallback(
-      () => apiClient.delete<void>(`/administration/members/${memberUserId}?workspaceId=${workspaceId}`),
+      () => apiClient.delete<void>(`/administration/members/${encodeURIComponent(memberUserId)}?workspaceId=${encodeURIComponent(workspaceId)}`),
       async (): Promise<void> => {}
     );
   },
   exportAuditLogs(workspaceId: string): Promise<string> {
     return withFallback(
-      () => apiClient.get<string>(`/administration/audit-logs/export?workspaceId=${workspaceId}`),
+      () => apiClient.get<string>(`/administration/audit-logs/export?workspaceId=${encodeURIComponent(workspaceId)}`),
       async (): Promise<string> =>
         `ID,Actor,Action,Resource,Timestamp,IP Address\n"log-101","alex@velorix.com","USER_INVITED","USER: usr-99","${new Date().toISOString()}","127.0.0.1"\n"log-102","sarah@velorix.com","DEPLOYMENT_TRIGGERED","PROD: srv-01","${new Date(Date.now() - 3600000).toISOString()}","127.0.0.1"`
     );
