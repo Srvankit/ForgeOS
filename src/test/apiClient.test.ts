@@ -35,4 +35,10 @@ describe('Resilient API Client withFallback', () => {
     vi.stubEnv('VITE_API_BASE_URL', 'https://forgeos-backend.onrender.com');
     expect(getApiBaseUrl()).toBe('https://forgeos-backend.onrender.com/api/v1');
   });
+
+  it('expands a host-only Render service name when running on Render', () => {
+    vi.stubEnv('VITE_API_BASE_URL', 'forgeos-backend-nonv');
+    vi.stubGlobal('window', { location: { hostname: 'forgeos-frontend.onrender.com' } });
+    expect(getApiBaseUrl()).toBe('https://forgeos-backend-nonv.onrender.com/api/v1');
+  });
 });

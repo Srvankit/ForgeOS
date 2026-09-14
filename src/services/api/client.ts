@@ -33,6 +33,9 @@ export function getApiBaseUrl(): string {
   const url = new URL(
     trimmed.startsWith('http://') || trimmed.startsWith('https://') ? trimmed : `https://${trimmed}`
   );
+  if (!url.hostname.includes('.') && typeof window !== 'undefined' && window.location.hostname.endsWith('.onrender.com')) {
+    url.hostname = `${url.hostname}.onrender.com`;
+  }
   const path = url.pathname === '/' ? '/api/v1' : url.pathname.replace(/\/+$/, '');
   return `${url.origin}${path}`;
 }

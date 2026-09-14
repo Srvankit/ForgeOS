@@ -80,7 +80,7 @@ export function AuthPage() {
         });
       } else {
         const msg = err instanceof Error ? err.message : 'Authentication failed';
-        setError(msg.includes('401') ? 'Invalid email or password.' : msg.includes('409') ? 'Email is already registered.' : 'Authentication server unreachable. Please verify backend is running on :8080.');
+        setError(msg.includes('401') ? 'Invalid email or password.' : msg.includes('409') ? 'Email is already registered.' : 'Authentication service is unavailable. Please try again shortly.');
       }
     } finally {
       setLoading(false);
