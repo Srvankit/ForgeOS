@@ -28,10 +28,7 @@ services:
           name: forgeos-frontend
           property: host
       - key: FORGEOS_CORS_ORIGINS
-        fromService:
-          type: web
-          name: forgeos-frontend
-          property: host
+        value: https://forgeos-frontend.onrender.com
       - key: FORGEOS_REDIS_ENABLED
         value: "false"
       - key: FORGEOS_STRIPE_API_KEY
@@ -55,10 +52,7 @@ services:
         destination: /index.html
     envVars:
       - key: VITE_API_BASE_URL
-        fromService:
-          type: web
-          name: forgeos-backend
-          property: host
+        value: https://forgeos-backend-nonv.onrender.com
       - key: VITE_USE_MOCK_API
         value: "false"
       - key: VITE_GEMINI_API_KEY
