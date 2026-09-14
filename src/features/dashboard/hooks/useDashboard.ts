@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 
-import { dashboardApi } from '../../../services/api/client';
+import { dashboardApi, isMockApiEnabled } from '../../../services/api/client';
 import { getDashboardMock } from '../../../services/mocks/handlers';
 import type { DashboardResponse } from '../../../services/api/types';
 import { useWorkspace } from '../../../context/WorkspaceContext';
@@ -11,8 +11,9 @@ export function useDashboard(overrideWorkspaceId?: string) {
 
   return useQuery<DashboardResponse>({
     queryKey: ['dashboard', workspaceId],
+    enabled: Boolean(workspaceId),
     queryFn: async () => {
-      if (import.meta.env.VITE_USE_MOCK_API === 'true') {
+      if (isMockApiEnabled()) {
         return getDashboardMock();
       }
 

@@ -29,27 +29,23 @@ export function ProjectDetailPage() {
   const [activeTab, setActiveTab] = useState<'overview' | 'repositories' | 'deployments' | 'ai' | 'settings'>('overview');
   const [project, setProject] = useState<DashboardProject | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [deploying, setDeploying] = useState(false);
   const [deploySuccess, setDeploySuccess] = useState(false);
 
   useEffect(() => {
     if (!activeWorkspaceId) return;
+    setLoadError(null);
     projectApi.listProjects(activeWorkspaceId).then((list) => {
       const found = list.find((p) => p.slug === projectSlug);
       if (found) {
         setProject(found);
       } else {
-        // Fallback synthetic project representation
-        setProject({
-          id: `p-${projectSlug}`,
-          name: (projectSlug || 'Core Service').split('-').map(s => s.charAt(0).toUpperCase() + s.slice(1)).join(' '),
-          slug: projectSlug || 'service',
-          description: 'High-performance cloud-native microservice orchestrated with ForgeOS intelligence.',
-          repositoryCount: 2,
-          health: 'healthy',
-          progressPercent: 94,
-        });
+        setLoadError('Project not found in the selected workspace.');
       }
+      setLoading(false);
+    }).catch(() => {
+      setLoadError('Unable to load this project from ForgeOS.');
       setLoading(false);
     });
   }, [projectSlug, activeWorkspaceId]);
@@ -66,6 +62,10 @@ export function ProjectDetailPage() {
 
   if (loading) {
     return <div className="panel p-12 text-center text-zinc-400">Loading project details...</div>;
+  }
+
+  if (loadError || !project) {
+    return <div className="panel p-12 text-center text-zinc-400">{loadError || 'Project unavailable.'}</div>;
   }
 
   const projName = project?.name || 'Project Details';

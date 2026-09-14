@@ -1,7 +1,11 @@
-import { describe, it, expect } from 'vitest';
-import { withFallback, authApi } from '../services/api/client';
+import { afterEach, describe, it, expect, vi } from 'vitest';
+import { getApiBaseUrl, withFallback, authApi } from '../services/api/client';
 
 describe('Resilient API Client withFallback', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it('returns remote data when remote promise resolves', async () => {
     const remoteCall = Promise.resolve([{ id: 'p-1', name: 'Alpha' }]);
     const fallbackData = [{ id: 'p-default', name: 'Fallback' }];
@@ -11,7 +15,8 @@ describe('Resilient API Client withFallback', () => {
   });
 
   it('falls back seamlessly to mock data when remote promise rejects', async () => {
-    const remoteCall = Promise.reject(new Error('Network error (503 Service Unavailable)'));
+    vi.stubEnv('VITE_USE_MOCK_API', 'true');
+    const remoteCall = () => Promise.reject(new Error('Network error (503 Service Unavailable)'));
     const fallbackData = [{ id: 'p-default', name: 'Fallback' }];
 
     const result = await withFallback(remoteCall, fallbackData);
@@ -24,5 +29,10 @@ describe('Resilient API Client withFallback', () => {
     expect(typeof authApi.register).toBe('function');
     expect(typeof authApi.getOAuthUrl).toBe('function');
     expect(typeof authApi.exchangeOAuthTicket).toBe('function');
+  });
+
+  it('adds the API version path to a Render backend host', () => {
+    vi.stubEnv('VITE_API_BASE_URL', 'https://forgeos-backend.onrender.com');
+    expect(getApiBaseUrl()).toBe('https://forgeos-backend.onrender.com/api/v1');
   });
 });

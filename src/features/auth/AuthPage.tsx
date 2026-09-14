@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Sparkles, ArrowRight, ArrowLeft, ShieldCheck, Github } from 'lucide-react';
 import { ROUTES } from '../../constants/routes';
-import { authApi } from '../../services/api/client';
+import { authApi, isMockApiEnabled, notifyAuthChanged } from '../../services/api/client';
 
 export function AuthPage() {
   const navigate = useNavigate();
@@ -16,16 +16,19 @@ export function AuthPage() {
   const completeAuth = (userData: { id?: string; name: string; email: string; role: string }, accessToken?: string, refreshToken?: string) => {
     localStorage.removeItem('forgeos.loggedOut');
     localStorage.removeItem('forgeos.activeWorkspaceId');
+    localStorage.removeItem('forgeos.refreshToken');
     localStorage.setItem('forgeos.accessToken', accessToken || `forge_token_${Date.now()}`);
     if (refreshToken) {
       localStorage.setItem('forgeos.refreshToken', refreshToken);
     }
     localStorage.setItem('forgeos.user', JSON.stringify(userData));
+    notifyAuthChanged();
     navigate(ROUTES.dashboard);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading) return;
     setError('');
 
     if (!email || !password) {
@@ -69,7 +72,7 @@ export function AuthPage() {
     } catch (err: unknown) {
       console.warn('API Auth encountered error, checking mock fallback:', err);
       // Fallback for offline or local mock prototyping
-      if (import.meta.env.VITE_USE_MOCK_API === 'true') {
+      if (isMockApiEnabled()) {
         completeAuth({
           name: name || (email.split('@')[0] ? email.split('@')[0].toUpperCase() : 'Maya Chen'),
           email,
@@ -95,6 +98,12 @@ export function AuthPage() {
       }
     } catch (err: unknown) {
       console.debug('OAuth not configured on backend, checking mock fallback:', err);
+    }
+
+    if (!isMockApiEnabled()) {
+      setError('This sign-in provider is not configured. Please use email and password.');
+      setLoading(false);
+      return;
     }
 
     // Local SSO demo fallback
@@ -203,7 +212,7 @@ export function AuthPage() {
         </form>
 
         {/* Demo 1-Click Fast Pass */}
-        <div className="mt-4 pt-4 border-t border-zinc-800">
+        {isMockApiEnabled() && <div className="mt-4 pt-4 border-t border-zinc-800">
           <button
             type="button"
             onClick={handleDemoLogin}
@@ -212,7 +221,7 @@ export function AuthPage() {
             <Sparkles size={14} /> Quick Demo Access (Maya Chen - Lead Admin)
             <ArrowRight size={13} />
           </button>
-        </div>
+        </div>}
 
         <div className="auth-footer">
           <span>{isSignUp ? 'Already have an account?' : "Don't have an account?"}</span>

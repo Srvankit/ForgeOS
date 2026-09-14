@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
-import { Sparkles, AlertCircle, ArrowLeft, Loader2 } from 'lucide-react';
+import { Sparkles, AlertCircle, ArrowLeft } from 'lucide-react';
 import { ROUTES } from '../../constants/routes';
-import { authApi } from '../../services/api/client';
+import { authApi, notifyAuthChanged } from '../../services/api/client';
 
 export function AuthCallbackPage() {
   const [searchParams] = useSearchParams();
@@ -43,6 +43,7 @@ export function AuthCallbackPage() {
             role: 'Owner',
           })
         );
+        notifyAuthChanged();
         navigate(ROUTES.dashboard, { replace: true });
       })
       .catch((err) => {

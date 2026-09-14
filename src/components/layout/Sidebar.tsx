@@ -5,6 +5,7 @@ import { isNavItemActive, navGroups } from '../../constants/navigation';
 import { ROUTES } from '../../constants/routes';
 import { NavItem } from './NavItem';
 import { useWorkspace } from '../../context/WorkspaceContext';
+import { authApi, notifyAuthChanged } from '../../services/api/client';
 
 type SidebarProps = {
   collapsed: boolean;
@@ -53,9 +54,15 @@ export function Sidebar({
   }, []);
 
   const handleLogout = () => {
+    const refreshToken = localStorage.getItem('forgeos.refreshToken');
+    if (refreshToken) {
+      void authApi.logout(refreshToken).catch((err) => console.error('Logout request failed:', err));
+    }
     localStorage.removeItem('forgeos.accessToken');
+    localStorage.removeItem('forgeos.refreshToken');
     localStorage.removeItem('forgeos.user');
     localStorage.setItem('forgeos.loggedOut', 'true');
+    notifyAuthChanged();
     navigate(ROUTES.signIn);
   };
 

@@ -59,7 +59,6 @@ services:
           type: web
           name: forgeos-backend
           property: host
-          path: /api/v1
       - key: VITE_USE_MOCK_API
         value: "false"
       - key: VITE_GEMINI_API_KEY
