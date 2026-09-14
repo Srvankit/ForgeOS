@@ -27,7 +27,12 @@ export function BillingPage() {
   // Real-time SSE listener
   const handleWorkspaceEvent = useCallback((event: WorkspaceStreamEvent) => {
     if (event.type === 'billing:plan_updated') {
-      const { tier, seatsTotal, aiTokensLimit, buildMinutesLimit } = event.data;
+      const { tier, seatsTotal, aiTokensLimit, buildMinutesLimit } = event.data as {
+        tier?: string;
+        seatsTotal?: number;
+        aiTokensLimit?: number;
+        buildMinutesLimit?: number;
+      };
       setData((prev) => {
         if (!prev) return prev;
         return {
@@ -69,7 +74,7 @@ export function BillingPage() {
   const handleApplyUpgrade = async () => {
     setProcessingCheckout(true);
     try {
-      const session = await billingApi.createCheckoutSession(activeWorkspaceId, selectedTier);
+      await billingApi.createCheckoutSession(activeWorkspaceId, selectedTier);
       const updated = await billingApi.upgradePlan(activeWorkspaceId, selectedTier);
       setData(updated);
       setShowUpgradeModal(false);
@@ -305,4 +310,3 @@ export function BillingPage() {
     </>
   );
 }
-

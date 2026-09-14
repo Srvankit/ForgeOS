@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Key, User, Copy, Check, RefreshCw, Bell, CheckCircle2, X, Shield, Users, Lock, Server } from 'lucide-react';
+import { Key, User, Copy, Check, RefreshCw, Bell, CheckCircle2, X, Shield, Users, Lock } from 'lucide-react';
 import { PageHeader } from '../../components/layout/PageHeader';
 
 export function SettingsPage() {
@@ -11,14 +11,18 @@ export function SettingsPage() {
     try {
       const stored = localStorage.getItem('forgeos.user');
       if (stored) return JSON.parse(stored).name || 'Developer';
-    } catch {}
+    } catch {
+      // Ignore invalid localStorage payloads and use the default profile.
+    }
     return 'Developer';
   });
   const [email, setEmail] = useState(() => {
     try {
       const stored = localStorage.getItem('forgeos.user');
       if (stored) return JSON.parse(stored).email || '';
-    } catch {}
+    } catch {
+      // Ignore invalid localStorage payloads and use the default profile.
+    }
     return '';
   });
   const [toastNotice, setToastNotice] = useState<string | null>(null);
@@ -44,7 +48,7 @@ export function SettingsPage() {
         if (u.email) setEmail(u.email);
       }
     } catch {
-      // fallback
+      // Ignore invalid localStorage payloads while hydrating profile settings.
     }
   }, []);
 

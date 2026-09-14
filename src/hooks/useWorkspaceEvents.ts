@@ -7,7 +7,7 @@ export interface WorkspaceStreamEvent {
   type: string;
   workspaceId: string;
   title: string;
-  data: Record<string, any>;
+  data: Record<string, unknown>;
   timestamp: string;
 }
 

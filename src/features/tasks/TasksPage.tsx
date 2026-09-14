@@ -33,7 +33,12 @@ export function TasksPage() {
   // Real-time SSE listener
   const handleWorkspaceEvent = useCallback((event: WorkspaceStreamEvent) => {
     if (event.type.startsWith('task:')) {
-      const { taskId, progress, status, logs } = event.data;
+      const { taskId, progress, status, logs } = event.data as {
+        taskId?: string;
+        progress?: number;
+        status?: AgentTask['status'];
+        logs?: string;
+      };
       if (!taskId) return;
 
       setTasks((prev) =>

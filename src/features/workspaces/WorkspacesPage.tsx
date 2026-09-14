@@ -4,7 +4,7 @@ import { PageHeader } from '../../components/layout/PageHeader';
 import { useWorkspace } from '../../context/WorkspaceContext';
 
 export function WorkspacesPage() {
-  const { workspaces, createWorkspace, setActiveWorkspaceId, activeWorkspaceId, isLoading: loading } = useWorkspace();
+  const { workspaces, createWorkspace, isLoading: loading } = useWorkspace();
   const [showModal, setShowModal] = useState(false);
   const [newWsName, setNewWsName] = useState('');
 

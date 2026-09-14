@@ -17,7 +17,6 @@ import {
   AI_MODELS,
   ChatMessage,
   PROMPT_PRESETS,
-  sendChatMessage,
   streamChatMessage,
 } from '../../services/ai/aiProvider';
 import { useWorkspace } from '../../context/WorkspaceContext';
@@ -153,9 +152,9 @@ export function AiWorkspacePage() {
     }
   };
 
-  const handleTriggerDeploy = async (recText: string) => {
+  const handleTriggerDeploy = async () => {
     try {
-      showToast(`Triggering verification deployment...`);
+      showToast('Triggering verification deployment...');
       await deploymentApi.createDeployment(
         activeWorkspaceId,
         null,
@@ -490,7 +489,7 @@ export function AiWorkspacePage() {
                               <Terminal size={11} /> Dispatch Task
                             </button>
                             <button
-                              onClick={() => handleTriggerDeploy(rec)}
+                              onClick={handleTriggerDeploy}
                               className="icon-button"
                               style={{
                                 padding: '3px 8px',
