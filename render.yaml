@@ -3,7 +3,7 @@ services:
   # 1. ForgeOS Backend Web Service (Spring Boot 3 / Java 21)
   # -----------------------------------------------------------------------------
   - type: web
-    name: forgeos-backend
+    name: forgeos-backend-nonv
     runtime: docker
     dockerfilePath: ./backend/Dockerfile
     dockerContext: ./backend
