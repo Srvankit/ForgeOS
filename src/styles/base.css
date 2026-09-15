@@ -75,7 +75,7 @@ a {
 }
 
 .mono, code, kbd, pre {
-  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
+  font-family: var(--font-mono) !important;
 }
 
 /* Smooth Ambient Animations */
