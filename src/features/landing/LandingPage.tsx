@@ -35,6 +35,7 @@ export function LandingPage() {
   const [videoThreePlaying, setVideoThreePlaying] = useState(true);
   const [gyroSpeed, setGyroSpeed] = useState<'1x' | '2x' | '3x'>('1x');
   const [signalBurst, setSignalBurst] = useState(0);
+  const [showCopilotDetails, setShowCopilotDetails] = useState(false);
 
   const cliCommand = 'npx forgeos@latest init velorix-cloud';
 
@@ -201,7 +202,7 @@ hikari:
         </p>
 
         <div className="hero-actions hero-reveal-actions">
-          <Link to={ROUTES.signIn} className="btn-neon-primary">
+          <Link to={ROUTES.signIn} className="btn-primary-glow btn-hero-lg">
             Start Free Trial <ArrowRight size={17} />
           </Link>
 
@@ -355,7 +356,7 @@ hikari:
       <section id="live-demos" className="video-showcase-section">
         <div className="section-header">
           <span className="section-eyebrow">
-            <Radio size={14} className="text-rose-400 animate-pulse" /> Live Autonomous Runtime Engine
+          <Radio size={14} className="text-rose-400 animate-pulse" aria-hidden="true" /> Live autonomous runtime engine
           </span>
           <h2 className="section-title">Continuous Real-Time Operations in Motion</h2>
           <p className="section-subtitle">
@@ -749,26 +750,42 @@ hikari:
               <span className="window-dot dot-green" />
             </div>
 
-            <div className="showcase-tabs">
+            <div className="showcase-tabs" role="tablist" aria-label="ForgeOS platform capabilities">
               <button
+                id="showcase-tab-copilot"
+                role="tab"
+                aria-selected={activeTab === 'copilot'}
+                aria-controls="showcase-panel-copilot"
                 className={`showcase-tab ${activeTab === 'copilot' ? 'active' : ''}`}
                 onClick={() => setActiveTab('copilot')}
               >
                 <Sparkles size={15} /> AI Multi-Agent Swarm
               </button>
               <button
+                id="showcase-tab-pipelines"
+                role="tab"
+                aria-selected={activeTab === 'pipelines'}
+                aria-controls="showcase-panel-pipelines"
                 className={`showcase-tab ${activeTab === 'pipelines' ? 'active' : ''}`}
                 onClick={() => setActiveTab('pipelines')}
               >
                 <Rocket size={15} /> CI/CD Rollouts
               </button>
               <button
+                id="showcase-tab-supabase"
+                role="tab"
+                aria-selected={activeTab === 'supabase'}
+                aria-controls="showcase-panel-supabase"
                 className={`showcase-tab ${activeTab === 'supabase' ? 'active' : ''}`}
                 onClick={() => setActiveTab('supabase')}
               >
                 <Database size={15} /> Supabase Cloud Sync
               </button>
               <button
+                id="showcase-tab-telemetry"
+                role="tab"
+                aria-selected={activeTab === 'telemetry'}
+                aria-controls="showcase-panel-telemetry"
                 className={`showcase-tab ${activeTab === 'telemetry' ? 'active' : ''}`}
                 onClick={() => setActiveTab('telemetry')}
               >
@@ -785,7 +802,7 @@ hikari:
           {/* Tab Contents */}
           <div className="showcase-content">
             {activeTab === 'copilot' && (
-              <div className="copilot-grid">
+              <div id="showcase-panel-copilot" role="tabpanel" aria-labelledby="showcase-tab-copilot" className="copilot-grid">
                 <div className="prompt-simulator-card">
                   <div className="prompt-chips-label">Simulate Engineering Prompts</div>
                   <div className="prompt-chips-row">
@@ -832,15 +849,25 @@ hikari:
                     ))}
                   </div>
 
-                  <div className="code-snippet-box">
-                    <pre><code>{currentPrompt.code}</code></pre>
-                  </div>
+                  <button
+                    type="button"
+                    className="showcase-details-toggle"
+                    aria-expanded={showCopilotDetails}
+                    onClick={() => setShowCopilotDetails((visible) => !visible)}
+                  >
+                    {showCopilotDetails ? 'Hide generated code' : 'View generated code'}
+                  </button>
+                  {showCopilotDetails && (
+                    <div className="code-snippet-box">
+                      <pre><code>{currentPrompt.code}</code></pre>
+                    </div>
+                  )}
                 </div>
               </div>
             )}
 
             {activeTab === 'pipelines' && (
-              <div className="pipeline-flow">
+              <div id="showcase-panel-pipelines" role="tabpanel" aria-labelledby="showcase-tab-pipelines" className="pipeline-flow">
                 <div className="flex items-center justify-between">
                   <div>
                     <h3 className="text-lg font-bold text-white">Active Production Pipeline #forge-9182</h3>
@@ -900,7 +927,7 @@ hikari:
             )}
 
             {activeTab === 'supabase' && (
-              <div className="supabase-live-card">
+              <div id="showcase-panel-supabase" role="tabpanel" aria-labelledby="showcase-tab-supabase" className="supabase-live-card">
                 <div className="space-y-4">
                   <div className="flex items-center gap-3">
                     <div className="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400">
@@ -968,7 +995,7 @@ hikari:
             )}
 
             {activeTab === 'telemetry' && (
-              <div className="space-y-4">
+              <div id="showcase-panel-telemetry" role="tabpanel" aria-labelledby="showcase-tab-telemetry" className="space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                   <div className="db-metric-box">
                     <span className="text-xs text-slate-400">Total Requests / 24h</span>
@@ -1159,7 +1186,7 @@ hikari:
           <div className="arch-nodes-grid">
             <div className="arch-node">
               <div className="arch-node-num">1</div>
-              <h4 className="font-bold text-white text-base mb-2">Browser & CLI</h4>
+              <h3 className="font-bold text-white text-base mb-2">Browser & CLI</h3>
               <p className="text-xs text-slate-400">
                 Single-page React 18 interface and interactive CLI communicating via secure HTTPS and WebSockets.
               </p>
@@ -1167,7 +1194,7 @@ hikari:
 
             <div className="arch-node">
               <div className="arch-node-num">2</div>
-              <h4 className="font-bold text-white text-base mb-2">AI Orchestrator</h4>
+              <h3 className="font-bold text-white text-base mb-2">AI Orchestrator</h3>
               <p className="text-xs text-slate-400">
                 Multi-agent planning layer decomposing engineering tasks into executable code modules.
               </p>
@@ -1175,7 +1202,7 @@ hikari:
 
             <div className="arch-node">
               <div className="arch-node-num">3</div>
-              <h4 className="font-bold text-white text-base mb-2">Spring Boot Core</h4>
+              <h3 className="font-bold text-white text-base mb-2">Spring Boot Core</h3>
               <p className="text-xs text-slate-400">
                 Reactive backend service running Java 21 with HikariCP connection pooling and REST API endpoints.
               </p>
@@ -1183,7 +1210,7 @@ hikari:
 
             <div className="arch-node">
               <div className="arch-node-num">4</div>
-              <h4 className="font-bold text-emerald-400 text-base mb-2">Supabase Cloud</h4>
+              <h3 className="font-bold text-emerald-400 text-base mb-2">Supabase Cloud</h3>
               <p className="text-xs text-slate-400">
                 Managed PostgreSQL 17.6 with session pooler, SSL encryption, and automated multi-zone backups.
               </p>

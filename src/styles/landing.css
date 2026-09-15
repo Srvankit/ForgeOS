@@ -121,7 +121,7 @@
 }
 
 .landing-brand-title {
-  font-family: var(--font-display, 'Outfit', sans-serif);
+  font-family: var(--font-display);
   font-size: 1.25rem;
   font-weight: 800;
   letter-spacing: -0.03em;
@@ -138,7 +138,7 @@
 }
 
 .landing-brand-tag {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   color: #94a3b8;
   font-weight: 500;
   letter-spacing: 0.02em;
@@ -499,7 +499,7 @@
 }
 
 .hero-title {
-  font-family: var(--font-display, 'Inter', sans-serif);
+  font-family: var(--font-display);
   font-size: clamp(2.6rem, 5.6vw, 4.75rem);
   font-weight: 750;
   line-height: 1.06;
@@ -705,7 +705,7 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  transition: all 0.2s ease;
+  transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .showcase-tab:hover {
@@ -718,6 +718,25 @@
   color: #a5b4fc;
   border: 1px solid rgba(99, 102, 241, 0.4);
   box-shadow: 0 2px 10px rgba(99, 102, 241, 0.2);
+}
+
+.showcase-tab:focus-visible,
+.showcase-details-toggle:focus-visible,
+.btn-primary-glow:focus-visible,
+.btn-neon-outline:focus-visible {
+  outline: 3px solid rgba(129, 140, 248, 0.8);
+  outline-offset: 3px;
+}
+
+.showcase-details-toggle {
+  margin-top: 16px;
+  border: 1px solid rgba(129, 140, 248, 0.45);
+  border-radius: 10px;
+  padding: 8px 12px;
+  background: rgba(99, 102, 241, 0.12);
+  color: #c7d2fe;
+  font-size: 0.875rem;
+  font-weight: 600;
 }
 
 .showcase-badge {
@@ -909,7 +928,7 @@
   font-size: 1.5rem;
   font-weight: 700;
   color: #34d399;
-  font-family: var(--font-display, sans-serif);
+  font-family: var(--font-display);
 }
 
 /* ==========================================================================
@@ -933,14 +952,13 @@
   display: inline-block;
   font-size: 0.8125rem;
   font-weight: 700;
-  text-transform: uppercase;
   letter-spacing: 0.08em;
   color: #818cf8;
   margin-bottom: 12px;
 }
 
 .section-title {
-  font-family: var(--font-display, 'ES Build', sans-serif);
+  font-family: var(--font-display);
   font-size: clamp(2rem, 3.5vw, 3rem);
   font-weight: 800;
   letter-spacing: -0.035em;
@@ -1182,7 +1200,7 @@
 }
 
 .bento-card h3 {
-  font-family: var(--font-display, 'ES Build', sans-serif);
+  font-family: var(--font-display);
   font-size: 1.35rem;
   font-weight: 700;
   letter-spacing: -0.025em;
@@ -1262,7 +1280,7 @@
 }
 
 .pricing-amount {
-  font-family: var(--font-display, 'ES Build', sans-serif);
+  font-family: var(--font-display);
   font-size: 3rem;
   font-weight: 800;
   letter-spacing: -0.04em;
@@ -1319,7 +1337,7 @@
 }
 
 .cta-banner-title {
-  font-family: var(--font-display, 'ES Build', sans-serif);
+  font-family: var(--font-display);
   font-size: clamp(2.25rem, 4vw, 3.25rem);
   font-weight: 800;
   letter-spacing: -0.04em;
@@ -1522,7 +1540,7 @@
 }
 
 .pricing-amount {
-  font-family: var(--font-display, 'Outfit', sans-serif);
+  font-family: var(--font-display);
   font-size: 3rem;
   font-weight: 800;
   letter-spacing: -0.04em;
@@ -1650,7 +1668,7 @@
 }
 
 .cta-banner-title {
-  font-family: var(--font-display, 'Outfit', sans-serif);
+  font-family: var(--font-display);
   font-size: clamp(2.25rem, 4vw, 3.25rem);
   font-weight: 800;
   letter-spacing: -0.03em;
@@ -1968,7 +1986,7 @@
   align-items: center;
   gap: 12px;
   padding: 3px 0;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: var(--font-mono);
   font-size: 0.8125rem;
   transition: opacity 0.3s ease;
 }
@@ -1998,5 +2016,3 @@
   box-shadow: 0 0 12px rgba(16, 185, 129, 0.5);
   transition: width 0.6s cubic-bezier(0.16, 1, 0.3, 1);
 }
-
-
