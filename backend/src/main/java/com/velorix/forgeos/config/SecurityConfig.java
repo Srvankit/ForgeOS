@@ -23,7 +23,6 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import java.util.List;
-import java.util.ArrayList;
 
 @Configuration
 @EnableMethodSecurity
@@ -97,11 +96,7 @@ public class SecurityConfig {
     @Bean
     CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        List<String> allowedOrigins = new ArrayList<>(securityProperties.allowedOrigins());
-        if (!allowedOrigins.contains("https://forgeos-frontend.onrender.com")) {
-            allowedOrigins.add("https://forgeos-frontend.onrender.com");
-        }
-        configuration.setAllowedOrigins(allowedOrigins);
+        configuration.setAllowedOrigins(securityProperties.allowedOrigins());
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept", "X-Request-Id", "X-Correlation-Id"));
         configuration.setExposedHeaders(List.of("X-Request-Id", "X-Correlation-Id"));
