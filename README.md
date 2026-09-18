@@ -32,7 +32,28 @@ Create a Pages project from this repository and use these build settings:
 
 - **Build command:** `npm run build`
 - **Build output directory:** `dist`
+- **Root directory:** `/` (the repository root)
 - **Node.js version:** `20`
+
+Do not set the Cloudflare Pages build command to `npx wrangler deploy`,
+`npx wrangler pages deploy dist`, or any other deployment command. Cloudflare
+Pages runs the build command itself and publishes the output directory. A
+Wrangler deploy command inside the Pages build starts a second API deployment and
+requires a separate API token with Pages write permission.
+
+If the Cloudflare project exposes a separate **Deploy command** field and you
+choose to deploy through that field instead of native Pages publishing, use
+exactly:
+
+```bash
+npx wrangler pages deploy dist --project-name forgeos-frontend
+```
+
+Do not use `--forgeos`, `--forgeos forgeos-frontend`, or
+`npx wrangler versions upload`. The first forms are not valid Wrangler options,
+and Versions is a Workers feature, not a Pages deployment step. Prefer leaving
+the Deploy command and Version command fields empty and using the native Pages
+Git deployment.
 
 Set these variables in the Cloudflare Pages project (Production and Preview as
 appropriate):
@@ -48,8 +69,7 @@ values. The application reads these variables, but they are optional when that
 integration is not configured.
 
 `public/_redirects` keeps client-side React Router routes working on direct
-navigation. `wrangler.toml` is Pages configuration only; it intentionally has no
-Workers entry point or Workers-specific settings.
+navigation. The Git/Pages deployment does not require a `wrangler.toml` file.
 
 For a direct CLI deployment, build first and use the Pages command:
 
@@ -60,6 +80,11 @@ npx wrangler pages deploy dist --project-name forgeos-frontend
 
 Do not use `npx wrangler deploy`, which is the Workers deployment command and
 causes Wrangler to inspect the Vite application as a Workers project.
+
+The Git/Pages integration does not need `CLOUDFLARE_API_TOKEN`. If that variable
+was added to the Pages project only to run a deploy command, remove it. If a
+separate CLI deployment is required, the token must be scoped to this account
+and include the account permission **Cloudflare Pages: Edit**.
 
 ### Render backend settings
 
