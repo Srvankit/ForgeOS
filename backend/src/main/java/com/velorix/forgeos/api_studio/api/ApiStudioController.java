@@ -55,11 +55,11 @@ public class ApiStudioController {
         long started = System.nanoTime();
         ResponseEntity<String> upstreamResponse = builder
                 .body(body == null ? "" : body)
-                .exchange((outboundRequest, upstreamResponse) -> {
-                    byte[] bytes = upstreamResponse.getBody().readAllBytes();
+                .exchange((outboundRequest, upstreamResponseMessage) -> {
+                    byte[] bytes = upstreamResponseMessage.getBody().readAllBytes();
                     String text = new String(bytes, java.nio.charset.StandardCharsets.UTF_8);
-                    return ResponseEntity.status(upstreamResponse.getStatusCode())
-                            .headers(upstreamResponse.getHeaders())
+                    return ResponseEntity.status(upstreamResponseMessage.getStatusCode())
+                            .headers(upstreamResponseMessage.getHeaders())
                             .body(text);
                 });
         long durationMs = Duration.ofNanos(System.nanoTime() - started).toMillis();
