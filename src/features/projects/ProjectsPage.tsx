@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Code2, Plus, ArrowUpRight, Search, CheckCircle2, AlertCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { PageHeader } from '../../components/layout/PageHeader';
@@ -10,37 +10,58 @@ export function ProjectsPage() {
   const { activeWorkspaceId } = useWorkspace();
   const [projects, setProjects] = useState<DashboardProject[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [search, setSearch] = useState('');
   const [showModal, setShowModal] = useState(false);
   const [name, setName] = useState('');
   const [desc, setDesc] = useState('');
+  const [importedFiles, setImportedFiles] = useState<string[]>([]);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!activeWorkspaceId) return;
     setLoading(true);
-    projectApi.listProjects(activeWorkspaceId).then((data) => {
-      setProjects(data);
-      setLoading(false);
-    });
+    setLoadError('');
+    projectApi.listProjects(activeWorkspaceId)
+      .then(setProjects)
+      .catch((err) => setLoadError(err instanceof Error ? err.message : 'Unable to load projects.'))
+      .finally(() => setLoading(false));
   }, [activeWorkspaceId]);
 
   const handleCreateProject = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
+    setSubmitting(true);
+    setError('');
+    setSuccess('');
     try {
       const created = await projectApi.createProject(
         activeWorkspaceId,
         name,
         name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
-        desc || 'AI-assisted engineering service'
+        desc || 'AI-assisted engineering service',
+        importedFiles,
       );
       setProjects([created, ...projects]);
       setName('');
       setDesc('');
+      setImportedFiles([]);
       setShowModal(false);
+      setSuccess(`Project "${created.name}" created successfully.`);
     } catch (err) {
-      console.warn('Project creation error, using fallback:', err);
+      setError(err instanceof Error ? err.message : 'Unable to create project.');
+    } finally {
+      setSubmitting(false);
     }
+  };
+
+  const handleFolderImport = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.target.files ?? []);
+    setImportedFiles(files.map((file) => file.webkitRelativePath || file.name));
+    event.target.value = '';
   };
 
   const filtered = projects.filter((p) =>
@@ -56,6 +77,7 @@ export function ProjectsPage() {
       />
 
       <div className="space-y-6">
+        {success && <div role="status" className="text-sm text-emerald-400">{success}</div>}
         {/* Top Controls */}
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="relative w-full sm:w-80">
@@ -80,6 +102,8 @@ export function ProjectsPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {loading ? (
             <div className="panel p-8 text-center text-zinc-400 col-span-3">Loading projects...</div>
+          ) : loadError ? (
+            <div role="alert" className="panel p-8 text-center text-red-400 col-span-3">{loadError}</div>
           ) : (
             filtered.map((project) => (
               <div
@@ -141,6 +165,7 @@ export function ProjectsPage() {
             <h3 className="text-lg font-bold text-white mb-1">Create New Project</h3>
             <p className="text-xs text-zinc-400 mb-4">Initialize an AI-connected software repository.</p>
             <form onSubmit={handleCreateProject} className="space-y-4">
+              {error && <div role="alert" className="text-xs text-red-400">{error}</div>}
               <div>
                 <label className="block text-xs font-medium text-zinc-300 mb-1">Project Name</label>
                 <input
@@ -161,16 +186,43 @@ export function ProjectsPage() {
                   className="w-full px-3 py-2 bg-zinc-800 border border-zinc-700 rounded-lg text-sm text-white focus:outline-none focus:border-indigo-500 h-20"
                 />
               </div>
+              <div className="rounded-lg border border-zinc-800 bg-zinc-950/50 p-3">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  multiple
+                  {...({ webkitdirectory: 'true' } as React.InputHTMLAttributes<HTMLInputElement>)}
+                  onChange={handleFolderImport}
+                  className="hidden"
+                  aria-label="Import project folder"
+                />
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="quiet-button px-3 py-2 text-xs"
+                >
+                  Import folder
+                </button>
+                <span className="ml-3 text-xs text-zinc-400">
+                  {importedFiles.length ? `${importedFiles.length} files selected` : 'Optional'}
+                </span>
+              </div>
               <div className="flex items-center justify-end gap-3 pt-2">
                 <button
                   type="button"
-                  onClick={() => setShowModal(false)}
+                  onClick={() => {
+                    if (!submitting) {
+                      setShowModal(false);
+                      setImportedFiles([]);
+                      setError('');
+                    }
+                  }}
                   className="px-4 py-2 text-xs font-medium text-zinc-400 hover:text-white"
                 >
                   Cancel
                 </button>
-                <button type="submit" className="primary-button px-4 py-2 text-xs font-medium">
-                  Initialize Project
+                <button type="submit" disabled={submitting} className="primary-button px-4 py-2 text-xs font-medium">
+                  {submitting ? 'Creating…' : 'Initialize Project'}
                 </button>
               </div>
             </form>

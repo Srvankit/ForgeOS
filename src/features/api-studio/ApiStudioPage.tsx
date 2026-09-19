@@ -15,6 +15,8 @@ export function ApiStudioPage() {
   const [method, setMethod] = useState('GET');
   const [url, setUrl] = useState('https://api.forgeos.dev/api/v1/projects');
   const [headers, setHeaders] = useState('{\n  "Accept": "application/json"\n}');
+  const [params, setParams] = useState('{\n  \n}');
+  const [authorization, setAuthorization] = useState('');
   const [body, setBody] = useState('');
   const [response, setResponse] = useState<ExecuteResponse | null>(null);
   const [error, setError] = useState('');
@@ -25,13 +27,23 @@ export function ApiStudioPage() {
     setError('');
     try {
       const parsedHeaders = headers.trim() ? JSON.parse(headers) : {};
+      const parsedParams = params.trim() ? JSON.parse(params) : {};
       if (!parsedHeaders || Array.isArray(parsedHeaders) || typeof parsedHeaders !== 'object') {
         throw new Error('Headers must be a JSON object');
       }
+      if (!parsedParams || Array.isArray(parsedParams) || typeof parsedParams !== 'object') {
+        throw new Error('Params must be a JSON object');
+      }
+      const requestUrl = new URL(url);
+      Object.entries(parsedParams as Record<string, unknown>).forEach(([key, value]) => {
+        if (value !== undefined && value !== null && value !== '') requestUrl.searchParams.set(key, String(value));
+      });
+      const requestHeaders = { ...parsedHeaders as Record<string, string> };
+      if (authorization.trim()) requestHeaders.Authorization = `Bearer ${authorization.trim()}`;
       const result = await apiClient.post<ExecuteResponse>('/api-studio/execute', {
-        url,
+        url: requestUrl.toString(),
         method,
-        headers: parsedHeaders,
+        headers: requestHeaders,
         body: body || undefined,
       });
       setResponse(result);
@@ -85,9 +97,15 @@ export function ApiStudioPage() {
           </button>
         </div>
 
-        <div className="editor-tabs"><strong>Headers</strong><strong>Body</strong></div>
+        <div className="editor-tabs"><strong>Params</strong><strong>Headers</strong><strong>Authorization</strong><strong>Body</strong></div>
+        <label className="api-field">Query params (JSON)
+          <textarea value={params} onChange={(event) => setParams(event.target.value)} rows={4} spellCheck={false} />
+        </label>
         <label className="api-field">Headers (JSON)
           <textarea value={headers} onChange={(event) => setHeaders(event.target.value)} rows={5} spellCheck={false} />
+        </label>
+        <label className="api-field">Bearer token (never saved)
+          <input type="password" value={authorization} onChange={(event) => setAuthorization(event.target.value)} autoComplete="off" />
         </label>
         <label className="api-field">Request body
           <textarea value={body} onChange={(event) => setBody(event.target.value)} rows={5} placeholder="Optional request body" spellCheck={false} />

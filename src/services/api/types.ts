@@ -21,12 +21,14 @@ export type ProjectHealth = 'healthy' | 'attention' | 'critical';
 
 export interface DashboardProject {
   id?: string;
+  workspaceId?: string;
   name: string;
   slug: string;
   description: string;
   repositoryCount: number;
   health: ProjectHealth;
   progressPercent: number;
+  importedFiles?: string[];
 }
 
 export type ServiceHealthStatus = 'operational' | 'degraded' | 'down';
