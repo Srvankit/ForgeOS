@@ -50,6 +50,11 @@ public class ApiExceptionHandler {
         return respond(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "The request could not be parsed.", List.of());
     }
 
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<ApiErrorResponse> handleIllegalArgument(IllegalArgumentException exception) {
+        return respond(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", exception.getMessage(), List.of());
+    }
+
     @ExceptionHandler({AuthenticationException.class, InsufficientAuthenticationException.class})
     public ResponseEntity<ApiErrorResponse> handleAuth(AuthenticationException exception) {
         return respond(HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED", "Authentication is required.", List.of());

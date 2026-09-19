@@ -29,7 +29,8 @@ public class ProjectController {
             UUID workspaceId,
             String name,
             String slug,
-            String description
+            String description,
+            List<String> importedFiles
     ) {}
 
     public record ProjectResponse(
@@ -39,6 +40,7 @@ public class ProjectController {
             String slug,
             String description,
             String status,
+            List<String> importedFiles,
             Instant createdAt
     ) {
         public static ProjectResponse from(Project p) {
@@ -49,6 +51,7 @@ public class ProjectController {
                     p.getSlug(),
                     p.getDescription(),
                     p.getStatus().name(),
+                    p.getImportedFiles(),
                     p.getCreatedAt()
             );
         }
@@ -73,7 +76,7 @@ public class ProjectController {
             @AuthenticationPrincipal AuthenticatedUser user,
             @RequestBody CreateProjectRequest req
     ) {
-        Project p = projectApplicationService.create(user, req.workspaceId(), req.name(), req.slug(), req.description());
+        Project p = projectApplicationService.create(user, req.workspaceId(), req.name(), req.slug(), req.description(), req.importedFiles());
         return ProjectResponse.from(p);
     }
 

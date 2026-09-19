@@ -25,12 +25,18 @@ public class ProjectApplicationService {
     }
 
     @Transactional
-    public Project create(AuthenticatedUser user, UUID workspaceId, String name, String slug, String description) {
+    public Project create(AuthenticatedUser user, UUID workspaceId, String name, String slug, String description, List<String> importedFiles) {
         workspaceAccessService.requireMembership(user, workspaceId);
         if (projectRepository.existsByWorkspaceIdAndSlugIgnoreCase(workspaceId, slug)) {
             throw new ConflictException("A project with this slug already exists in the workspace.");
         }
-        return projectRepository.save(Project.create(workspaceId, name, slug, description));
+
+        return projectRepository.save(Project.create(workspaceId, name, slug, description, importedFiles));
+    }
+
+    @Transactional
+    public Project create(AuthenticatedUser user, UUID workspaceId, String name, String slug, String description) {
+        return create(user, workspaceId, name, slug, description, List.of());
     }
 
     @Transactional(readOnly = true)

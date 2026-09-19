@@ -459,8 +459,8 @@ export function AiWorkspacePage() {
                       </div>
 
                       {msg.recommendations.map((rec, idx) => (
-                        <div key={idx} className="insight-item" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
-                          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem' }}>
+                        <div key={idx} className="insight-item insight-item-actionable">
+                          <div className="insight-copy">
                             <span>0{idx + 1}</span>
                             <div>
                               <strong>{rec.split(':')[0]}</strong>
@@ -469,21 +469,11 @@ export function AiWorkspacePage() {
                               )}
                             </div>
                           </div>
-                          <div style={{ display: 'flex', gap: '0.35rem', flexShrink: 0 }}>
+                          <div className="insight-actions">
                             <button
                               onClick={() => handleDispatchTask(rec)}
                               className="icon-button"
-                              style={{
-                                padding: '3px 8px',
-                                fontSize: '0.7rem',
-                                height: 'auto',
-                                background: 'rgba(59, 130, 246, 0.12)',
-                                color: '#60a5fa',
-                                borderColor: 'rgba(59, 130, 246, 0.35)',
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '3px'
-                              }}
+                              style={{ background: 'rgba(59, 130, 246, 0.12)', color: '#60a5fa', borderColor: 'rgba(59, 130, 246, 0.35)' }}
                               title="Dispatch automated Agent Task for this action"
                             >
                               <Terminal size={11} /> Dispatch Task
@@ -491,17 +481,7 @@ export function AiWorkspacePage() {
                             <button
                               onClick={handleTriggerDeploy}
                               className="icon-button"
-                              style={{
-                                padding: '3px 8px',
-                                fontSize: '0.7rem',
-                                height: 'auto',
-                                background: 'rgba(168, 85, 247, 0.12)',
-                                color: '#c084fc',
-                                borderColor: 'rgba(168, 85, 247, 0.35)',
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '3px'
-                              }}
+                              style={{ background: 'rgba(168, 85, 247, 0.12)', color: '#c084fc', borderColor: 'rgba(168, 85, 247, 0.35)' }}
                               title="Trigger verification deployment"
                             >
                               <Rocket size={11} /> Deploy

@@ -154,7 +154,11 @@ async function request<T>(
     return undefined as T;
   }
 
-  return response.json() as Promise<T>;
+  const contentType = response.headers.get('content-type') || '';
+  if (contentType.includes('application/json')) {
+    return response.json() as Promise<T>;
+  }
+  return response.text() as Promise<T>;
 }
 
 export const apiClient = {
@@ -274,19 +278,20 @@ export const projectApi = {
       getProjectsMock
     );
   },
-  createProject(workspaceId: string, name: string, slug: string, description: string): Promise<DashboardProject> {
-    return withFallback(
-      () => apiClient.post<DashboardProject>('/projects', { workspaceId, name, slug, description }),
-      async () => ({
-        id: `p-${Date.now()}`,
-        name,
-        slug: slug || name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
-        description,
-        repositoryCount: 1,
-        health: 'healthy',
-        progressPercent: 100,
-      })
-    );
+  createProject(
+    workspaceId: string,
+    name: string,
+    slug: string,
+    description: string,
+    importedFiles: string[] = [],
+  ): Promise<DashboardProject> {
+    return apiClient.post<DashboardProject>('/projects', {
+      workspaceId,
+      name,
+      slug,
+      description,
+      importedFiles,
+    });
   },
 };
 
