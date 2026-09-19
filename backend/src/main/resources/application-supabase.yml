@@ -38,7 +38,7 @@ forgeos:
       refresh-token-ttl: 14d
       secret: ${FORGEOS_JWT_SECRET:production-supabase-jwt-secret-must-be-32bytes!}
     cors:
-      allowed-origins: ${FORGEOS_CORS_ORIGINS:https://forgeos-frontend.onrender.com}
+      allowed-origins: ${FORGEOS_CORS_ORIGINS:http://localhost:5173}
   stripe:
     api-key: ${FORGEOS_STRIPE_API_KEY:}
     webhook-secret: ${FORGEOS_STRIPE_WEBHOOK_SECRET:}
