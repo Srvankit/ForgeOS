@@ -86,10 +86,7 @@ public class OAuthController {
             HttpServletRequest request,
             HttpServletResponse response
     ) throws IOException {
-        String frontendBase = properties.getFrontendUrl();
-        if (frontendBase == null || frontendBase.isBlank()) {
-            frontendBase = "http://localhost:5173";
-        }
+        String frontendBase = frontendBaseUrl();
 
         if (error != null && !error.isBlank()) {
             String redirectUrl = frontendBase + "/auth/callback?error=" + URLEncoder.encode(error, StandardCharsets.UTF_8);
@@ -148,6 +145,19 @@ public class OAuthController {
                     providerName + " OAuth is not configured."
             );
         }
+    }
+
+    private String frontendBaseUrl() {
+        String configured = properties.getFrontendUrl();
+        if (configured == null || configured.isBlank()) {
+            return "http://localhost:5173";
+        }
+
+        String normalized = configured.trim();
+        if (!normalized.startsWith("http://") && !normalized.startsWith("https://")) {
+            normalized = "https://" + normalized;
+        }
+        return normalized.replaceAll("/+$", "");
     }
 
     public record OAuthCallbackResponse(String ticket) {

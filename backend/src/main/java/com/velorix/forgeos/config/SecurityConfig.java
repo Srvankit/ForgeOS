@@ -83,6 +83,15 @@ public class SecurityConfig {
                         ).permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/auth/refresh")
                         .permitAll()
+                        .requestMatchers(HttpMethod.GET,
+                                "/api/v1/auth/oauth/google",
+                                "/api/v1/auth/oauth/github",
+                                "/api/v1/auth/oauth/callback",
+                                "/api/v1/auth/oauth/google/callback",
+                                "/api/v1/auth/oauth/github/callback")
+                        .permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/oauth/exchange")
+                        .permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/integrations/github/webhooks")
                         .permitAll()
                         .requestMatchers("/api/v1/**").authenticated()

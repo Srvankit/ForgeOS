@@ -109,4 +109,28 @@ class OAuthControllerTest {
         assertThat(result.getHeaders().getLocation()).isNotNull();
         assertThat(result.getHeaders().getLocation().toString()).contains("http://localhost:5173/auth/callback?error=access_denied");
     }
+
+    @Test
+    void normalizesRenderFrontendHostBeforeRedirecting() throws IOException {
+        properties.setFrontendUrl("forgeos-frontend.onrender.com/");
+        when(stateService.consume("state-123")).thenReturn("github");
+        when(githubClient.isConfigured()).thenReturn(true);
+        when(githubClient.exchangeCodeForUser("code-456")).thenReturn(
+                new OAuthUserProfile("gh-123", "octo@github.com", "Octo Dev")
+        );
+        when(authenticationService.authenticate(eq(ExternalIdentityProvider.GITHUB), any()))
+                .thenReturn("ticket-789");
+
+        ResponseEntity<?> result = controller.callback(
+                "code-456",
+                "state-123",
+                null,
+                new MockHttpServletRequest(),
+                new MockHttpServletResponse()
+        );
+
+        assertThat(result.getHeaders().getLocation()).isNotNull();
+        assertThat(result.getHeaders().getLocation().toString())
+                .startsWith("https://forgeos-frontend.onrender.com/auth/callback");
+    }
 }
