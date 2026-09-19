@@ -705,6 +705,39 @@
   border-color: var(--primary-light);
 }
 
+.api-field {
+  display: grid;
+  gap: 7px;
+  margin: 16px 26px 0;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.api-field textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  color: #cbd5e1;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  outline: none;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  resize: vertical;
+}
+
+.api-field textarea:focus {
+  border-color: var(--primary-light);
+}
+
+.form-error {
+  margin: 14px 26px;
+  color: #fca5a5;
+  font-size: 11px;
+}
+
 .code-block {
   min-height: 220px;
   margin: 0 26px 26px;
