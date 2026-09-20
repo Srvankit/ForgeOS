@@ -162,6 +162,15 @@ public class OAuthController {
         if (!normalized.startsWith("http://") && !normalized.startsWith("https://")) {
             normalized = "https://" + normalized;
         }
+        try {
+            URI uri = URI.create(normalized);
+            if (uri.getHost() != null && !uri.getHost().contains(".")
+                    && uri.getHost().equals("forgeos-frontend")) {
+                normalized = "https://forgeos-frontend.onrender.com";
+            }
+        } catch (IllegalArgumentException ignored) {
+            return "https://forgeos-frontend.onrender.com";
+        }
         return normalized.replaceAll("/+$", "");
     }
 
