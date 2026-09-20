@@ -1,6 +1,7 @@
 package com.velorix.forgeos.repository.api;
 
 import com.velorix.forgeos.repository.application.GitProviderService;
+import com.velorix.forgeos.repository.application.GitHubRepositoryService;
 import com.velorix.forgeos.repository.application.RepositoryApplicationService;
 import com.velorix.forgeos.repository.domain.CodeRepository;
 import com.velorix.forgeos.repository.domain.RepositoryProviderType;
@@ -26,17 +27,20 @@ public class RepositoryController {
     private final CodeRepositoryPersistence codeRepositoryPersistence;
     private final WorkspaceAccessService workspaceAccessService;
     private final GitProviderService gitProviderService;
+    private final GitHubRepositoryService githubRepositoryService;
 
     public RepositoryController(
             RepositoryApplicationService repositoryApplicationService,
             CodeRepositoryPersistence codeRepositoryPersistence,
             WorkspaceAccessService workspaceAccessService,
-            GitProviderService gitProviderService
+            GitProviderService gitProviderService,
+            GitHubRepositoryService githubRepositoryService
     ) {
         this.repositoryApplicationService = repositoryApplicationService;
         this.codeRepositoryPersistence = codeRepositoryPersistence;
         this.workspaceAccessService = workspaceAccessService;
         this.gitProviderService = gitProviderService;
+        this.githubRepositoryService = githubRepositoryService;
     }
 
     public record RegisterRepositoryRequest(
@@ -80,6 +84,29 @@ public class RepositoryController {
             String description,
             String diffContent
     ) {}
+
+    public record ConnectGitHubRepositoryRequest(UUID workspaceId, UUID projectId, String repositoryId) {}
+
+    @GetMapping("/github")
+    @Operation(summary = "List repositories available through the connected GitHub identity")
+    public List<GitHubRepositoryService.AvailableRepository> listGitHubRepositories(
+            @AuthenticationPrincipal AuthenticatedUser user,
+            @RequestParam UUID workspaceId
+    ) {
+        return githubRepositoryService.list(user, workspaceId);
+    }
+
+    @PostMapping("/github")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Connect a selected GitHub repository to a project")
+    public RepositoryResponse connectGitHubRepository(
+            @AuthenticationPrincipal AuthenticatedUser user,
+            @RequestBody ConnectGitHubRepositoryRequest request
+    ) {
+        return RepositoryResponse.from(githubRepositoryService.connect(
+                user, request.workspaceId(), request.projectId(), request.repositoryId()
+        ));
+    }
 
     @GetMapping
     @Operation(summary = "List repositories in a workspace")

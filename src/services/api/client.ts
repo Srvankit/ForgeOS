@@ -21,6 +21,7 @@ import type {
   PullRequestResult,
   CheckoutSessionResponse,
   CustomerPortalResponse,
+  AvailableGitHubRepository,
 } from './types';
 
 export function getApiBaseUrl(): string {
@@ -296,6 +297,22 @@ export const projectApi = {
 };
 
 export const repositoryApi = {
+  listAvailableGitHubRepositories(workspaceId: string): Promise<AvailableGitHubRepository[]> {
+    return apiClient.get<AvailableGitHubRepository[]>(
+      `/repositories/github?workspaceId=${encodeURIComponent(workspaceId)}`
+    );
+  },
+  connectGitHubRepository(
+    workspaceId: string,
+    projectId: string,
+    repositoryId: number,
+  ): Promise<RepositoryItem> {
+    return apiClient.post<RepositoryItem>('/repositories/github', {
+      workspaceId,
+      projectId,
+      repositoryId: String(repositoryId),
+    });
+  },
   listRepositories(workspaceId: string): Promise<RepositoryItem[]> {
     return withFallback(
       () => apiClient.get<RepositoryItem[]>(`/repositories?workspaceId=${encodeURIComponent(workspaceId)}`),

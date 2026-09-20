@@ -7,6 +7,7 @@ import com.velorix.forgeos.identity.infrastructure.ExternalIdentityRepository;
 import com.velorix.forgeos.identity.infrastructure.UserAccountRepository;
 import com.velorix.forgeos.shared.exception.AuthenticationFailedException;
 import com.velorix.forgeos.workspace.application.WorkspaceProvisioningService;
+import com.velorix.forgeos.shared.security.TokenEncryptionService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,17 +20,20 @@ public class OAuthAuthenticationService {
     private final UserAccountRepository users;
     private final WorkspaceProvisioningService workspaceProvisioningService;
     private final OAuthLoginTicketService loginTicketService;
+    private final TokenEncryptionService tokenEncryptionService;
 
     public OAuthAuthenticationService(
             ExternalIdentityRepository externalIdentities,
             UserAccountRepository users,
             WorkspaceProvisioningService workspaceProvisioningService,
-            OAuthLoginTicketService loginTicketService
+            OAuthLoginTicketService loginTicketService,
+            TokenEncryptionService tokenEncryptionService
     ) {
         this.externalIdentities = externalIdentities;
         this.users = users;
         this.workspaceProvisioningService = workspaceProvisioningService;
         this.loginTicketService = loginTicketService;
+        this.tokenEncryptionService = tokenEncryptionService;
     }
 
     @Transactional
@@ -68,6 +72,9 @@ public class OAuthAuthenticationService {
                     );
 
             existingIdentity.updateProviderEmail(normalizedEmail);
+            if (profile.accessToken() != null && !profile.accessToken().isBlank()) {
+                existingIdentity.updateAccessToken(tokenEncryptionService.encrypt(profile.accessToken()));
+            }
 
             return loginTicketService.create(user.getId());
         }
@@ -107,7 +114,10 @@ public class OAuthAuthenticationService {
                 user.getId(),
                 provider,
                 profile.providerSubject(),
-                normalizedEmail
+                normalizedEmail,
+                profile.accessToken() == null || profile.accessToken().isBlank()
+                        ? null
+                        : tokenEncryptionService.encrypt(profile.accessToken())
         );
 
         externalIdentities.save(identity);

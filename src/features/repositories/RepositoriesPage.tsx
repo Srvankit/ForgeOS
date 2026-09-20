@@ -15,8 +15,8 @@ import {
   Loader2
 } from 'lucide-react';
 import { PageHeader } from '../../components/layout/PageHeader';
-import { repositoryApi } from '../../services/api/client';
-import type { RepositoryItem } from '../../services/api/types';
+import { projectApi, repositoryApi } from '../../services/api/client';
+import type { AvailableGitHubRepository, DashboardProject, RepositoryItem } from '../../services/api/types';
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { RepoFileViewer } from './components/RepoFileViewer';
 import { useWorkspaceEvents, type WorkspaceStreamEvent } from '../../hooks/useWorkspaceEvents';
@@ -31,6 +31,11 @@ export function RepositoriesPage() {
   const [repoProvider, setRepoProvider] = useState<'GITHUB' | 'GITLAB'>('GITHUB');
   const [repoUrl, setRepoUrl] = useState('');
   const [defaultBranch, setDefaultBranch] = useState('main');
+  const [availableGitHubRepos, setAvailableGitHubRepos] = useState<AvailableGitHubRepository[]>([]);
+  const [projects, setProjects] = useState<DashboardProject[]>([]);
+  const [selectedGitHubRepo, setSelectedGitHubRepo] = useState('');
+  const [selectedProject, setSelectedProject] = useState('');
+  const [connecting, setConnecting] = useState(false);
 
   // File Viewer & AI PR State
   const [viewingRepo, setViewingRepo] = useState<RepositoryItem | null>(null);
@@ -62,8 +67,45 @@ export function RepositoriesPage() {
 
   useWorkspaceEvents(handleWorkspaceEvent);
 
+  const openConnectModal = async () => {
+    setShowModal(true);
+    if (!activeWorkspaceId) return;
+    try {
+      const [githubRepos, workspaceProjects] = await Promise.all([
+        repositoryApi.listAvailableGitHubRepositories(activeWorkspaceId),
+        projectApi.listProjects(activeWorkspaceId),
+      ]);
+      setAvailableGitHubRepos(githubRepos);
+      setProjects(workspaceProjects);
+      setSelectedGitHubRepo(githubRepos[0] ? String(githubRepos[0].id) : '');
+      setSelectedProject(workspaceProjects[0]?.id || '');
+    } catch (err) {
+      setToastNotice(err instanceof Error ? err.message : 'Unable to load GitHub repositories.');
+    }
+  };
+
   const handleConnectRepo = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (repoProvider === 'GITHUB' && activeWorkspaceId && selectedGitHubRepo && selectedProject) {
+      setConnecting(true);
+      try {
+        const connected = await repositoryApi.connectGitHubRepository(
+          activeWorkspaceId,
+          selectedProject,
+          Number(selectedGitHubRepo),
+        );
+        setRepositories((current) => [connected, ...current.filter((repo) => repo.id !== connected.id)]);
+        setShowModal(false);
+        setToastNotice(`Repository ${connected.name} connected and indexed.`);
+      } catch (err) {
+        setToastNotice(err instanceof Error ? err.message : 'Unable to connect GitHub repository.');
+      } finally {
+        setConnecting(false);
+      }
+      return;
+    }
+
     if (!repoName.trim()) return;
 
     const newRepo: RepositoryItem = {
@@ -152,7 +194,7 @@ export function RepositoriesPage() {
             />
           </div>
           <button
-            onClick={() => setShowModal(true)}
+            onClick={openConnectModal}
             className="primary-button inline-flex items-center gap-2 px-4 py-2 text-sm font-medium w-full sm:w-auto justify-center"
           >
             <Plus size={16} /> Connect Repository
@@ -358,7 +400,36 @@ export function RepositoriesPage() {
                 </div>
               </div>
 
-              <div>
+              {repoProvider === 'GITHUB' ? (
+                <>
+                  <div>
+                    <label className="block text-zinc-300 font-medium mb-1">GitHub Repository</label>
+                    <select
+                      value={selectedGitHubRepo}
+                      onChange={(e) => setSelectedGitHubRepo(e.target.value)}
+                      className="w-full px-3 py-2 bg-zinc-800 border border-zinc-700 rounded-lg text-white"
+                      required
+                    >
+                      {!availableGitHubRepos.length && <option value="">No repositories available</option>}
+                      {availableGitHubRepos.map((repo) => (
+                        <option key={repo.id} value={repo.id}>{repo.fullName}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-zinc-300 font-medium mb-1">ForgeOS Project</label>
+                    <select
+                      value={selectedProject}
+                      onChange={(e) => setSelectedProject(e.target.value)}
+                      className="w-full px-3 py-2 bg-zinc-800 border border-zinc-700 rounded-lg text-white"
+                      required
+                    >
+                      {!projects.length && <option value="">Create a project first</option>}
+                      {projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
+                    </select>
+                  </div>
+                </>
+              ) : <div>
                 <label className="block text-zinc-300 font-medium mb-1">Repository Name</label>
                 <input
                   type="text"
@@ -368,7 +439,7 @@ export function RepositoriesPage() {
                   className="w-full px-3 py-2 bg-zinc-800 border border-zinc-700 rounded-lg text-white"
                   required
                 />
-              </div>
+              </div>}
 
               <div>
                 <label className="block text-zinc-300 font-medium mb-1">Repository URL (Optional)</label>
@@ -400,8 +471,8 @@ export function RepositoriesPage() {
                 >
                   Cancel
                 </button>
-                <button type="submit" className="primary-button px-4 py-2">
-                  Connect Repository
+                <button type="submit" disabled={connecting || (repoProvider === 'GITHUB' && (!selectedGitHubRepo || !selectedProject))} className="primary-button px-4 py-2">
+                  {connecting ? 'Connecting…' : 'Connect Repository'}
                 </button>
               </div>
             </form>
@@ -411,4 +482,3 @@ export function RepositoriesPage() {
     </>
   );
 }
-

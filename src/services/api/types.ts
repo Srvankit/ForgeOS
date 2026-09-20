@@ -89,6 +89,17 @@ export interface RepositoryItem {
   lastCommitMessage?: string;
 }
 
+export interface AvailableGitHubRepository {
+  id: number;
+  name: string;
+  fullName: string;
+  htmlUrl: string;
+  defaultBranch: string;
+  privateRepository: boolean;
+  stars: number;
+  forks: number;
+}
+
 export interface DocArticle {
   id: string;
   title: string;

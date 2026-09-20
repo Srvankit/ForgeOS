@@ -59,7 +59,7 @@ public class GitHubOAuthAuthorizationClient implements OAuthAuthorizationClient,
                 .fromUriString(AUTHORIZATION_ENDPOINT)
                 .queryParam("client_id", provider.getClientId())
                 .queryParam("redirect_uri", provider.getRedirectUri())
-                .queryParam("scope", "read:user", "user:email")
+                .queryParam("scope", "read:user user:email repo")
                 .queryParam("state", state)
                 .build()
                 .encode()
@@ -148,7 +148,8 @@ public class GitHubOAuthAuthorizationClient implements OAuthAuthorizationClient,
         return new OAuthUserProfile(
                 subject,
                 email.toLowerCase(),
-                displayName
+                displayName,
+                accessToken
         );
     }
 
