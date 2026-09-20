@@ -15,7 +15,7 @@ import {
   Loader2
 } from 'lucide-react';
 import { PageHeader } from '../../components/layout/PageHeader';
-import { projectApi, repositoryApi } from '../../services/api/client';
+import { API_BASE_URL, projectApi, repositoryApi } from '../../services/api/client';
 import type { AvailableGitHubRepository, DashboardProject, RepositoryItem } from '../../services/api/types';
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { RepoFileViewer } from './components/RepoFileViewer';
@@ -36,6 +36,8 @@ export function RepositoriesPage() {
   const [selectedGitHubRepo, setSelectedGitHubRepo] = useState('');
   const [selectedProject, setSelectedProject] = useState('');
   const [connecting, setConnecting] = useState(false);
+  const [githubConnected, setGithubConnected] = useState(false);
+  const [githubLoading, setGithubLoading] = useState(false);
 
   // File Viewer & AI PR State
   const [viewingRepo, setViewingRepo] = useState<RepositoryItem | null>(null);
@@ -54,6 +56,14 @@ export function RepositoriesPage() {
       setRepositories(data);
       setLoading(false);
     });
+    repositoryApi.listAvailableGitHubRepositories(activeWorkspaceId)
+      .then((data) => {
+        setAvailableGitHubRepos(data);
+        setGithubConnected(true);
+      })
+      .catch(() => {
+        setGithubConnected(false);
+      });
   }, [activeWorkspaceId]);
 
   // Real-time SSE listener
@@ -76,10 +86,12 @@ export function RepositoriesPage() {
         projectApi.listProjects(activeWorkspaceId),
       ]);
       setAvailableGitHubRepos(githubRepos);
+      setGithubConnected(true);
       setProjects(workspaceProjects);
       setSelectedGitHubRepo(githubRepos[0] ? String(githubRepos[0].id) : '');
       setSelectedProject(workspaceProjects[0]?.id || '');
     } catch (err) {
+      setGithubConnected(false);
       setToastNotice(err instanceof Error ? err.message : 'Unable to load GitHub repositories.');
     }
   };
@@ -194,10 +206,17 @@ export function RepositoriesPage() {
             />
           </div>
           <button
-            onClick={openConnectModal}
+            onClick={() => {
+              if (!githubConnected) {
+                setGithubLoading(true);
+                window.location.assign(`${API_BASE_URL}/auth/oauth/github`);
+                return;
+              }
+              openConnectModal();
+            }}
             className="primary-button inline-flex items-center gap-2 px-4 py-2 text-sm font-medium w-full sm:w-auto justify-center"
           >
-            <Plus size={16} /> Connect Repository
+            <Plus size={16} /> {githubConnected ? 'Connect Repository' : githubLoading ? 'Opening GitHub…' : 'Connect GitHub'}
           </button>
         </div>
 
@@ -359,7 +378,7 @@ export function RepositoriesPage() {
       )}
 
       {/* Connect Repository Modal */}
-      {showModal && (
+      {showModal && githubConnected && (
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-6 max-w-md w-full shadow-2xl space-y-4">
             <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
