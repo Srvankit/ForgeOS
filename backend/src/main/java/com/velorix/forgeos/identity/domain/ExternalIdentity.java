@@ -26,6 +26,9 @@ public class ExternalIdentity extends AbstractAuditableEntity {
     @Column(name = "provider_email", length = 320)
     private String providerEmail;
 
+    @Column(name = "encrypted_access_token", length = 4096)
+    private String encryptedAccessToken;
+
     protected ExternalIdentity() {
     }
 
@@ -33,25 +36,29 @@ public class ExternalIdentity extends AbstractAuditableEntity {
             UUID userId,
             ExternalIdentityProvider provider,
             String providerSubject,
-            String providerEmail
+            String providerEmail,
+            String encryptedAccessToken
     ) {
         this.userId = userId;
         this.provider = provider;
         this.providerSubject = providerSubject;
         this.providerEmail = providerEmail;
+        this.encryptedAccessToken = encryptedAccessToken;
     }
 
     public static ExternalIdentity create(
             UUID userId,
             ExternalIdentityProvider provider,
             String providerSubject,
-            String providerEmail
+            String providerEmail,
+            String encryptedAccessToken
     ) {
         return new ExternalIdentity(
                 userId,
                 provider,
                 providerSubject,
-                providerEmail
+                providerEmail,
+                encryptedAccessToken
         );
     }
 
@@ -71,7 +78,15 @@ public class ExternalIdentity extends AbstractAuditableEntity {
         return providerEmail;
     }
 
+    public String getEncryptedAccessToken() {
+        return encryptedAccessToken;
+    }
+
     public void updateProviderEmail(String providerEmail) {
         this.providerEmail = providerEmail;
+    }
+
+    public void updateAccessToken(String encryptedAccessToken) {
+        this.encryptedAccessToken = encryptedAccessToken;
     }
 }
