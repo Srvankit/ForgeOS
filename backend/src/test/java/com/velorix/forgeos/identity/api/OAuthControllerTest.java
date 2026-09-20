@@ -133,4 +133,21 @@ class OAuthControllerTest {
         assertThat(result.getHeaders().getLocation().toString())
                 .startsWith("https://forgeos-frontend.onrender.com/auth/callback");
     }
+
+    @Test
+    void normalizesHostOnlyFrontendServiceName() throws IOException {
+        properties.setFrontendUrl("forgeos-frontend");
+
+        ResponseEntity<?> result = controller.callback(
+                null,
+                null,
+                "access_denied",
+                new MockHttpServletRequest(),
+                new MockHttpServletResponse()
+        );
+
+        assertThat(result.getHeaders().getLocation()).hasToString(
+                "https://forgeos-frontend.onrender.com/auth/callback?error=access_denied"
+        );
+    }
 }
