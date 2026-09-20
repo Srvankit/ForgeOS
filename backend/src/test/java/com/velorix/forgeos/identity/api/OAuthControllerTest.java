@@ -150,4 +150,16 @@ class OAuthControllerTest {
                 "https://forgeos-frontend.onrender.com/auth/callback?error=access_denied"
         );
     }
+
+    @Test
+    void redirectsMissingProviderConfigurationToFrontend() {
+        when(githubClient.isConfigured()).thenReturn(false);
+
+        ResponseEntity<Void> result = controller.github();
+
+        assertThat(result.getStatusCode()).isEqualTo(HttpStatus.FOUND);
+        assertThat(result.getHeaders().getLocation()).hasToString(
+                "http://localhost:5173/auth/callback?error=GitHub+sign-in+is+not+configured+on+the+backend.+Set+FORGEOS_OAUTH_GITHUB_CLIENT_ID+and+FORGEOS_OAUTH_GITHUB_CLIENT_SECRET+on+the+Render+backend+service%2C+then+redeploy."
+        );
+    }
 }
