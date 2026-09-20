@@ -57,23 +57,31 @@ public class OAuthController {
     @GetMapping("/google")
     @SecurityRequirements
     @Operation(summary = "Start Google OAuth")
-    public String google() {
-        ensureConfigured(googleClient, "Google");
+    public ResponseEntity<Void> google() {
+        if (!googleClient.isConfigured()) {
+            return errorRedirect("Google sign-in is not configured on the server.");
+        }
 
         String state = stateService.create("google");
 
-        return googleClient.buildAuthorizationUrl(state);
+        return ResponseEntity.status(HttpStatus.FOUND)
+                .location(URI.create(googleClient.buildAuthorizationUrl(state)))
+                .build();
     }
 
     @GetMapping("/github")
     @SecurityRequirements
     @Operation(summary = "Start GitHub OAuth")
-    public String github() {
-        ensureConfigured(githubClient, "GitHub");
+    public ResponseEntity<Void> github() {
+        if (!githubClient.isConfigured()) {
+            return errorRedirect("GitHub sign-in is not configured on the server.");
+        }
 
         String state = stateService.create("github");
 
-        return githubClient.buildAuthorizationUrl(state);
+        return ResponseEntity.status(HttpStatus.FOUND)
+                .location(URI.create(githubClient.buildAuthorizationUrl(state)))
+                .build();
     }
 
     @GetMapping({"/callback", "/google/callback", "/github/callback"})
@@ -136,15 +144,12 @@ public class OAuthController {
         }
     }
 
-    private void ensureConfigured(
-            OAuthAuthorizationClient client,
-            String providerName
-    ) {
-        if (!client.isConfigured()) {
-            throw new IllegalStateException(
-                    providerName + " OAuth is not configured."
-            );
-        }
+    private ResponseEntity<Void> errorRedirect(String message) {
+        String redirectUrl = frontendBaseUrl() + "/auth/callback?error="
+                + URLEncoder.encode(message, StandardCharsets.UTF_8);
+        return ResponseEntity.status(HttpStatus.FOUND)
+                .location(URI.create(redirectUrl))
+                .build();
     }
 
     private String frontendBaseUrl() {

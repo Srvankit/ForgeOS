@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Sparkles, ArrowRight, ArrowLeft, ShieldCheck, Github } from 'lucide-react';
 import { ROUTES } from '../../constants/routes';
-import { authApi, isMockApiEnabled, notifyAuthChanged } from '../../services/api/client';
+import { API_BASE_URL, authApi, isMockApiEnabled, notifyAuthChanged } from '../../services/api/client';
 
 export function AuthPage() {
   const navigate = useNavigate();
@@ -88,33 +88,9 @@ export function AuthPage() {
   };
 
   const handleOAuth = async (provider: 'Google' | 'GitHub') => {
-    setLoading(true);
     setError('');
-    try {
-      const authUrl = await authApi.getOAuthUrl(provider.toLowerCase() as 'google' | 'github');
-      if (authUrl && typeof authUrl === 'string' && authUrl.startsWith('http')) {
-        window.location.href = authUrl;
-        return;
-      }
-    } catch (err: unknown) {
-      console.debug('OAuth not configured on backend, checking mock fallback:', err);
-    }
-
-    if (!isMockApiEnabled()) {
-      setError('This sign-in provider is not configured. Please use email and password.');
-      setLoading(false);
-      return;
-    }
-
-    // Local SSO demo fallback
-    setTimeout(() => {
-      completeAuth({
-        name: provider === 'GitHub' ? 'Octo Developer' : 'Google Cloud Engineer',
-        email: provider === 'GitHub' ? 'developer@github.com' : 'engineer@google.com',
-        role: 'Admin',
-      });
-      setLoading(false);
-    }, 450);
+    setLoading(true);
+    window.location.assign(`${API_BASE_URL}/auth/oauth/${provider.toLowerCase()}`);
   };
 
   const handleDemoLogin = () => {

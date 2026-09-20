@@ -59,10 +59,10 @@ class OAuthControllerTest {
         when(githubClient.buildAuthorizationUrl("state-123"))
                 .thenReturn("https://github.com/login/oauth/authorize?client_id=123&state=state-123");
 
-        String authUrl = controller.github();
+        ResponseEntity<Void> result = controller.github();
 
-        assertThat(authUrl).contains("https://github.com/login/oauth/authorize");
-        assertThat(authUrl).contains("state-123");
+        assertThat(result.getStatusCode()).isEqualTo(HttpStatus.FOUND);
+        assertThat(result.getHeaders().getLocation()).hasToString("https://github.com/login/oauth/authorize?client_id=123&state=state-123");
     }
 
     @Test
@@ -72,10 +72,10 @@ class OAuthControllerTest {
         when(googleClient.buildAuthorizationUrl("state-abc"))
                 .thenReturn("https://accounts.google.com/o/oauth2/v2/auth?client_id=xyz&state=state-abc");
 
-        String authUrl = controller.google();
+        ResponseEntity<Void> result = controller.google();
 
-        assertThat(authUrl).contains("https://accounts.google.com");
-        assertThat(authUrl).contains("state-abc");
+        assertThat(result.getStatusCode()).isEqualTo(HttpStatus.FOUND);
+        assertThat(result.getHeaders().getLocation()).hasToString("https://accounts.google.com/o/oauth2/v2/auth?client_id=xyz&state=state-abc");
     }
 
     @Test
