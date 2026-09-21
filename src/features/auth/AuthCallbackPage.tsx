@@ -53,6 +53,27 @@ export function AuthCallbackPage() {
 
     // 2. Supabase Cloud OAuth session check
     if (isSupabaseConfigured && supabase) {
+      const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
+        if (session?.user) {
+          localStorage.removeItem('forgeos.loggedOut');
+          localStorage.setItem('forgeos.accessToken', session.access_token);
+          if (session.refresh_token) {
+            localStorage.setItem('forgeos.refreshToken', session.refresh_token);
+          }
+          localStorage.setItem(
+            'forgeos.user',
+            JSON.stringify({
+              id: session.user.id,
+              name: session.user.user_metadata?.full_name || session.user.user_metadata?.name || session.user.email?.split('@')[0] || 'Cloud Developer',
+              email: session.user.email,
+              role: 'Owner',
+            })
+          );
+          notifyAuthChanged();
+          navigate(ROUTES.dashboard, { replace: true });
+        }
+      });
+
       supabase.auth.getSession().then(({ data: { session }, error: sErr }) => {
         if (sErr) {
           setError(sErr.message);
@@ -79,13 +100,17 @@ export function AuthCallbackPage() {
           navigate(ROUTES.dashboard, { replace: true });
           return;
         }
-
-        setTimeout(() => {
-          setError('No authentication ticket was received from the identity provider.');
-          setLoading(false);
-        }, 1200);
       });
-      return;
+
+      const timer = setTimeout(() => {
+        setError('No authentication ticket was received from the identity provider.');
+        setLoading(false);
+      }, 2000);
+
+      return () => {
+        authListener.subscription.unsubscribe();
+        clearTimeout(timer);
+      };
     }
 
     setError('No authentication ticket was received from the identity provider.');
