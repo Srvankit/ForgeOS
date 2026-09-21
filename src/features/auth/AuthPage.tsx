@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Sparkles, ArrowRight, ArrowLeft, ShieldCheck, Github } from 'lucide-react';
 import { ROUTES } from '../../constants/routes';
 import { API_BASE_URL, authApi, isMockApiEnabled, notifyAuthChanged } from '../../services/api/client';
+import { supabase, isSupabaseConfigured } from '../../services/supabase/client';
 
 export function AuthPage() {
   const navigate = useNavigate();
@@ -12,6 +13,14 @@ export function AuthPage() {
   const [name, setName] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+
+  // Quiet background pre-warm for backend
+  useEffect(() => {
+    const healthUrl = API_BASE_URL.startsWith('http')
+      ? `${API_BASE_URL.replace(/\/api\/v1\/?$/, '')}/actuator/health`
+      : '/actuator/health';
+    fetch(healthUrl, { method: 'GET', mode: 'no-cors' }).catch(() => {});
+  }, []);
 
   const completeAuth = (userData: { id?: string; name: string; email: string; role: string }, accessToken?: string, refreshToken?: string) => {
     localStorage.removeItem('forgeos.loggedOut');
@@ -90,7 +99,50 @@ export function AuthPage() {
   const handleOAuth = async (provider: 'Google' | 'GitHub') => {
     setError('');
     setLoading(true);
-    window.location.assign(`${API_BASE_URL}/auth/oauth/${provider.toLowerCase()}`);
+    const providerKey = provider.toLowerCase() as 'google' | 'github';
+
+    // 1. Instant 0ms Cloud SSO via Supabase (if configured)
+    if (isSupabaseConfigured && supabase) {
+      try {
+        const { error: sError } = await supabase.auth.signInWithOAuth({
+          provider: providerKey,
+          options: {
+            redirectTo: `${window.location.origin}/auth/callback`,
+          },
+        });
+        if (!sError) return;
+        console.warn('Supabase OAuth error, attempting backend provider:', sError.message);
+      } catch (sErr) {
+        console.warn('Supabase OAuth exception:', sErr);
+      }
+    }
+
+    // 2. In-App background fetch of backend authorization URL (Never navigates full tab to Render)
+    try {
+      const authUrl = await authApi.getOAuthUrl(providerKey);
+      if (authUrl && typeof authUrl === 'string' && (authUrl.startsWith('https://github.com') || authUrl.startsWith('https://accounts.google.com') || authUrl.startsWith('http'))) {
+        window.location.href = authUrl;
+        return;
+      }
+    } catch (err: unknown) {
+      console.warn(`Backend OAuth check returned error:`, err);
+    }
+
+    // 3. Mock fallback only when explicitly enabled
+    if (isMockApiEnabled()) {
+      setTimeout(() => {
+        completeAuth({
+          name: provider === 'GitHub' ? 'Octo Developer' : 'Google Cloud Engineer',
+          email: provider === 'GitHub' ? 'developer@github.com' : 'engineer@google.com',
+          role: 'Admin',
+        });
+        setLoading(false);
+      }, 450);
+      return;
+    }
+
+    setError(`Unable to connect to ${provider} authentication. Please ensure OAuth credentials are configured on your backend or Supabase.`);
+    setLoading(false);
   };
 
   const handleDemoLogin = () => {
