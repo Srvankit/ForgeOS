@@ -5,6 +5,8 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
 
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
 @Entity
@@ -13,6 +15,10 @@ public class WorkspaceSubscription extends AbstractAuditableEntity {
 
     @Column(nullable = false, unique = true)
     private UUID workspaceId;
+
+    private String razorpayCustomerId;
+
+    private String razorpaySubscriptionId;
 
     private String stripeCustomerId;
 
@@ -23,6 +29,17 @@ public class WorkspaceSubscription extends AbstractAuditableEntity {
 
     @Column(nullable = false)
     private String status;
+
+    @Column(nullable = false)
+    private String billingCycle;
+
+    @Column(nullable = false)
+    private String currency;
+
+    private Instant currentPeriodEnd;
+
+    @Column(nullable = false)
+    private boolean cancelAtPeriodEnd;
 
     @Column(nullable = false)
     private int seatsUsed;
@@ -47,6 +64,10 @@ public class WorkspaceSubscription extends AbstractAuditableEntity {
         sub.workspaceId = workspaceId;
         sub.tier = "Starter Tier";
         sub.status = "ACTIVE";
+        sub.billingCycle = "monthly";
+        sub.currency = "INR";
+        sub.currentPeriodEnd = Instant.now().plus(30, ChronoUnit.DAYS);
+        sub.cancelAtPeriodEnd = false;
         sub.seatsUsed = 1;
         sub.seatsTotal = 5;
         sub.aiTokensUsed = 120000;
@@ -56,19 +77,30 @@ public class WorkspaceSubscription extends AbstractAuditableEntity {
         return sub;
     }
 
-    public void upgradeTier(String newTier, String customerId, String subscriptionId) {
+    public void upgradeTier(String newTier, String customerId, String subscriptionId, String cycle, String curr) {
         this.tier = newTier;
         this.status = "ACTIVE";
-        if (customerId != null) this.stripeCustomerId = customerId;
-        if (subscriptionId != null) this.stripeSubscriptionId = subscriptionId;
+        this.cancelAtPeriodEnd = false;
+        if (customerId != null) this.razorpayCustomerId = customerId;
+        if (subscriptionId != null) this.razorpaySubscriptionId = subscriptionId;
+        if (cycle != null && !cycle.isBlank()) this.billingCycle = cycle;
+        if (curr != null && !curr.isBlank()) this.currency = curr;
 
-        if (newTier.toLowerCase().contains("enterprise")) {
-            this.seatsTotal = 25;
-            this.aiTokensLimit = 10000000;
+        long daysToAdd = "annual".equalsIgnoreCase(this.billingCycle) ? 365 : 30;
+        this.currentPeriodEnd = Instant.now().plus(daysToAdd, ChronoUnit.DAYS);
+
+        String lowerTier = newTier.toLowerCase();
+        if (lowerTier.contains("enterprise")) {
+            this.seatsTotal = 100;
+            this.aiTokensLimit = 50000000;
+            this.buildMinutesLimit = 50000;
+        } else if (lowerTier.contains("team") || lowerTier.contains("business")) {
+            this.seatsTotal = 30;
+            this.aiTokensLimit = 15000000;
             this.buildMinutesLimit = 15000;
-        } else if (newTier.toLowerCase().contains("pro")) {
-            this.seatsTotal = 10;
-            this.aiTokensLimit = 4000000;
+        } else if (lowerTier.contains("pro")) {
+            this.seatsTotal = 15;
+            this.aiTokensLimit = 5000000;
             this.buildMinutesLimit = 5000;
         } else {
             this.seatsTotal = 5;
@@ -77,8 +109,38 @@ public class WorkspaceSubscription extends AbstractAuditableEntity {
         }
     }
 
+    public void cancelSubscription() {
+        this.cancelAtPeriodEnd = true;
+    }
+
+    public void downgradeToStarter() {
+        this.tier = "Starter Tier";
+        this.status = "ACTIVE";
+        this.cancelAtPeriodEnd = false;
+        this.seatsTotal = 5;
+        this.aiTokensLimit = 1000000;
+        this.buildMinutesLimit = 2000;
+        this.currentPeriodEnd = Instant.now().plus(30, ChronoUnit.DAYS);
+    }
+
+    public void recordAiTokens(int tokens) {
+        this.aiTokensUsed += tokens;
+    }
+
+    public void recordBuildMinutes(int minutes) {
+        this.buildMinutesUsed += minutes;
+    }
+
     public UUID getWorkspaceId() {
         return workspaceId;
+    }
+
+    public String getRazorpayCustomerId() {
+        return razorpayCustomerId;
+    }
+
+    public String getRazorpaySubscriptionId() {
+        return razorpaySubscriptionId;
     }
 
     public String getStripeCustomerId() {
@@ -95,6 +157,22 @@ public class WorkspaceSubscription extends AbstractAuditableEntity {
 
     public String getStatus() {
         return status;
+    }
+
+    public String getBillingCycle() {
+        return billingCycle != null ? billingCycle : "monthly";
+    }
+
+    public String getCurrency() {
+        return currency != null ? currency : "INR";
+    }
+
+    public Instant getCurrentPeriodEnd() {
+        return currentPeriodEnd;
+    }
+
+    public boolean isCancelAtPeriodEnd() {
+        return cancelAtPeriodEnd;
     }
 
     public int getSeatsUsed() {

@@ -24,6 +24,11 @@ import type {
   CheckoutSessionResponse,
   CustomerPortalResponse,
   AvailableGitHubRepository,
+  RazorpayConfigResponse,
+  RazorpayOrderResponse,
+  CreateOrderRequest,
+  VerifyPaymentRequest,
+  CancelSubscriptionRequest,
 } from './types';
 
 export function getApiBaseUrl(): string {
@@ -523,12 +528,92 @@ export const integrationApi = {
 };
 
 export const billingApi = {
+  getConfig(): Promise<RazorpayConfigResponse> {
+    return withFallback(
+      () => apiClient.get<RazorpayConfigResponse>('/billing/config'),
+      async (): Promise<RazorpayConfigResponse> => ({
+        keyId: 'rzp_test_placeholder',
+        defaultCurrency: 'INR',
+        isLive: false,
+      })
+    );
+  },
   getBilling(workspaceId: string): Promise<BillingDetails> {
     return withFallback(
       () => apiClient.get<BillingDetails>(`/billing?workspaceId=${encodeURIComponent(workspaceId)}`),
       getBillingMock
     );
   },
+  createOrder(payload: CreateOrderRequest): Promise<RazorpayOrderResponse> {
+    return withFallback(
+      () => apiClient.post<RazorpayOrderResponse>('/billing/order', payload),
+      async (): Promise<RazorpayOrderResponse> => ({
+        orderId: `order_mock_${Date.now()}`,
+        amount: payload.currency === 'USD' ? 4900 : 399900,
+        currency: payload.currency,
+        keyId: 'rzp_test_mock',
+        tier: payload.tier,
+        planName: payload.tier,
+        workspaceId: payload.workspaceId,
+      })
+    );
+  },
+  verifyPayment(payload: VerifyPaymentRequest): Promise<BillingDetails> {
+    return withFallback(
+      () => apiClient.post<BillingDetails>('/billing/verify', payload),
+      async (): Promise<BillingDetails> => ({
+        currentPlan: payload.tier,
+        tier: payload.tier,
+        billingCycle: payload.billingCycle,
+        currency: payload.currency,
+        status: 'ACTIVE',
+        renewalDate: new Date(Date.now() + 30 * 86400000).toISOString(),
+        cancelAtPeriodEnd: false,
+        seatsUsed: 1,
+        seatsTotal: payload.tier.toLowerCase().includes('enterprise') ? 100 : payload.tier.toLowerCase().includes('team') ? 30 : 15,
+        aiTokensUsed: 0,
+        aiTokensLimit: payload.tier.toLowerCase().includes('enterprise') ? 50000000 : payload.tier.toLowerCase().includes('team') ? 15000000 : 5000000,
+        buildMinutesUsed: 0,
+        buildMinutesLimit: payload.tier.toLowerCase().includes('enterprise') ? 50000 : payload.tier.toLowerCase().includes('team') ? 15000 : 5000,
+        paymentMethod: 'Razorpay UPI/Cards/Netbanking',
+        invoiceHistory: [
+          {
+            id: `inv_mock_${Date.now()}`,
+            invoiceNumber: `INV-${Date.now().toString().slice(-6)}`,
+            amount: payload.currency === 'USD' ? '$49.00' : '₹3,999.00',
+            currency: payload.currency,
+            status: 'PAID',
+            tier: payload.tier,
+            billingCycle: payload.billingCycle,
+            date: new Date().toISOString(),
+          },
+        ],
+      })
+    );
+  },
+  cancelSubscription(workspaceId: string): Promise<BillingDetails> {
+    return withFallback(
+      () => apiClient.post<BillingDetails>('/billing/cancel', { workspaceId }),
+      async (): Promise<BillingDetails> => ({
+        currentPlan: 'Pro Tier',
+        tier: 'Pro Tier',
+        billingCycle: 'monthly',
+        currency: 'INR',
+        status: 'ACTIVE',
+        renewalDate: new Date(Date.now() + 30 * 86400000).toISOString(),
+        cancelAtPeriodEnd: true,
+        seatsUsed: 1,
+        seatsTotal: 15,
+        aiTokensUsed: 0,
+        aiTokensLimit: 5000000,
+        buildMinutesUsed: 0,
+        buildMinutesLimit: 5000,
+        paymentMethod: 'Razorpay UPI/Cards/Netbanking',
+        invoiceHistory: [],
+      })
+    );
+  },
+  // Backward compatibility helpers
   createCheckoutSession(
     workspaceId: string,
     tier: string,

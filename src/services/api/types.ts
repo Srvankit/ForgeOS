@@ -162,19 +162,31 @@ export interface IntegrationItem {
 
 export interface Invoice {
   id: string;
+  invoiceNumber?: string;
   amount: string;
-  status: 'PAID' | 'PENDING';
+  currency?: string;
+  status: 'PAID' | 'PENDING' | 'REFUNDED' | string;
+  tier?: string;
+  billingCycle?: string;
+  pdfUrl?: string;
   date: string;
 }
 
 export interface BillingDetails {
   currentPlan: string;
+  tier?: string;
+  billingCycle?: 'monthly' | 'annual' | string;
+  currency?: 'INR' | 'USD' | string;
+  status?: string;
+  renewalDate?: string;
+  cancelAtPeriodEnd?: boolean;
   seatsUsed: number;
   seatsTotal: number;
   aiTokensUsed: number;
   aiTokensLimit: number;
   buildMinutesUsed: number;
   buildMinutesLimit: number;
+  paymentMethod?: string;
   invoiceHistory: Invoice[];
 }
 
@@ -307,3 +319,40 @@ export interface CustomerPortalResponse {
   url: string;
   status: string;
 }
+
+export interface RazorpayConfigResponse {
+  keyId: string;
+  defaultCurrency: string;
+  isLive: boolean;
+}
+
+export interface RazorpayOrderResponse {
+  orderId: string;
+  amount: number;
+  currency: string;
+  keyId: string;
+  tier: string;
+  planName: string;
+  workspaceId: string;
+}
+
+export interface CreateOrderRequest {
+  workspaceId: string;
+  tier: string;
+  billingCycle: 'monthly' | 'annual';
+  currency: 'INR' | 'USD';
+}
+
+export interface VerifyPaymentRequest {
+  workspaceId: string;
+  tier: string;
+  billingCycle: 'monthly' | 'annual';
+  currency: 'INR' | 'USD';
+  razorpayOrderId: string;
+  razorpayPaymentId: string;
+  razorpaySignature: string;
+}
+
+export interface CancelSubscriptionRequest {
+  workspaceId: string;
+}
