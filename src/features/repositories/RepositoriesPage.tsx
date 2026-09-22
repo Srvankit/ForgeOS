@@ -193,9 +193,7 @@ export function RepositoriesPage() {
       setToastNotice(`Pull Request ${result.prNumber} created on ${selectedPrRepo.name}! Branch: ${result.sourceBranch}`);
       setTimeout(() => setToastNotice(null), 5000);
     } catch (err) {
-      console.warn('PR creation fallback:', err);
-      setToastNotice(`Pull Request created on ${selectedPrRepo.name}.`);
-      setShowPrModal(false);
+      setToastNotice(err instanceof Error ? err.message : 'Unable to create pull request.');
     } finally {
       setCreatingPr(false);
     }
