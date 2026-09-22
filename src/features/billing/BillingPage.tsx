@@ -214,6 +214,19 @@ export function BillingPage() {
 
   useWorkspaceEvents(handleWorkspaceEvent);
 
+  const [sandboxOrder, setSandboxOrder] = useState<{
+    order: {
+      orderId: string;
+      amount: number;
+      currency: string;
+      keyId: string;
+      tier: string;
+      planName: string;
+      workspaceId: string;
+    };
+    plan: PlanCardConfig;
+  } | null>(null);
+
   const handleRazorpayCheckout = async (plan: PlanCardConfig) => {
     if (!activeWorkspaceId) return;
     if (plan.tier === 'Starter Tier') {
@@ -225,16 +238,7 @@ export function BillingPage() {
     setCheckoutTier(plan.tier);
 
     try {
-      // 1. Ensure Razorpay checkout.js script is loaded
-      const scriptLoaded = await loadRazorpayScript();
-      if (!scriptLoaded) {
-        showToast('Razorpay Checkout SDK failed to load. Please check your network connection.', 'error');
-        setProcessingCheckout(false);
-        setCheckoutTier(null);
-        return;
-      }
-
-      // 2. Create server-side order
+      // 1. Create server-side order
       const order = await billingApi.createOrder({
         workspaceId: activeWorkspaceId,
         tier: plan.tier,
@@ -242,9 +246,34 @@ export function BillingPage() {
         currency,
       });
 
-      // 3. Setup Razorpay Checkout options
+      const isLiveRazorpayKey =
+        config?.isLive &&
+        order.keyId &&
+        !order.keyId.includes('placeholder') &&
+        !order.keyId.includes('forgeos_key') &&
+        !order.orderId.startsWith('order_test_') &&
+        !order.orderId.startsWith('order_mock_');
+
+      if (!isLiveRazorpayKey) {
+        // Render in-app interactive Razorpay Sandbox Checkout Modal
+        setProcessingCheckout(false);
+        setCheckoutTier(null);
+        setSandboxOrder({ order, plan });
+        return;
+      }
+
+      // 2. Load Razorpay CDN script for live transactions
+      const scriptLoaded = await loadRazorpayScript();
+      if (!scriptLoaded) {
+        showToast('Razorpay Checkout SDK failed to load. Please check your connection.', 'error');
+        setProcessingCheckout(false);
+        setCheckoutTier(null);
+        return;
+      }
+
+      // 3. Setup official Razorpay Checkout options
       const options = {
-        key: order.keyId || config?.keyId || 'rzp_test_placeholder',
+        key: order.keyId,
         amount: order.amount,
         currency: order.currency || currency,
         name: 'Velorix ForgeOS',
@@ -283,13 +312,10 @@ export function BillingPage() {
             });
 
             setData(verifiedData);
-            showToast(`🎉 Payment successful! You are now subscribed to ${plan.tier}. Quotas activated immediately.`, 'success');
+            showToast(`🎉 Payment successful! Subscribed to ${plan.tier}. Quotas activated immediately.`, 'success');
           } catch (err: any) {
             console.error('Payment verification failed:', err);
-            showToast(
-              err?.message || 'Payment signature verification failed. Please contact billing support.',
-              'error'
-            );
+            showToast(err?.message || 'Payment signature verification failed.', 'error');
           } finally {
             setProcessingCheckout(false);
             setCheckoutTier(null);
@@ -312,6 +338,35 @@ export function BillingPage() {
       showToast(err?.message || 'Failed to initiate Razorpay order. Check server connection.', 'error');
       setProcessingCheckout(false);
       setCheckoutTier(null);
+    }
+  };
+
+  const handleSandboxPaymentSubmit = async () => {
+    if (!sandboxOrder || !activeWorkspaceId) return;
+    setProcessingCheckout(true);
+    try {
+      showToast('Processing simulated Razorpay payment & verifying entitlements...', 'info');
+      const fakePaymentId = `pay_rzp_test_${Date.now().toString().slice(-8)}`;
+      const fakeSignature = `sig_rzp_mock_${Date.now()}`;
+
+      const verifiedData = await billingApi.verifyPayment({
+        workspaceId: activeWorkspaceId,
+        tier: sandboxOrder.plan.tier,
+        billingCycle,
+        currency,
+        razorpayOrderId: sandboxOrder.order.orderId,
+        razorpayPaymentId: fakePaymentId,
+        razorpaySignature: fakeSignature,
+      });
+
+      setData(verifiedData);
+      setSandboxOrder(null);
+      showToast(`🎉 Test payment completed! Workspace upgraded to ${sandboxOrder.plan.tier}. All quotas refreshed.`, 'success');
+    } catch (err: any) {
+      console.error('Sandbox payment error:', err);
+      showToast(err?.message || 'Failed to complete test payment.', 'error');
+    } finally {
+      setProcessingCheckout(false);
     }
   };
 
@@ -901,6 +956,109 @@ Support: billing@velorix.com | https://forgeos.velorix.com
           )}
         </div>
       </div>
+
+      {/* Sandbox Test Razorpay Checkout Modal */}
+      {sandboxOrder && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-zinc-900 border border-indigo-500/50 rounded-2xl p-6 max-w-lg w-full shadow-2xl space-y-5">
+            <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-indigo-500/20 border border-indigo-500/40 flex items-center justify-center text-indigo-400">
+                  <Sparkles size={16} />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-white flex items-center gap-2">
+                    Razorpay Checkout
+                    <span className="px-2 py-0.5 rounded text-[10px] font-extrabold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+                      SANDBOX MODE
+                    </span>
+                  </h3>
+                  <p className="text-[11px] text-zinc-400">Simulate Razorpay payment & instant quota activation</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setSandboxOrder(null)}
+                className="text-zinc-400 hover:text-white p-1 rounded-lg hover:bg-zinc-800 transition-colors"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {/* Order Summary */}
+            <div className="p-4 rounded-xl bg-zinc-950 border border-zinc-800 space-y-3">
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-zinc-400">Plan Upgrade:</span>
+                <span className="font-bold text-white">{sandboxOrder.plan.name} Tier ({billingCycle})</span>
+              </div>
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-zinc-400">Total Due:</span>
+                <span className="font-mono text-base font-extrabold text-indigo-400">
+                  {currency === 'INR' ? '₹' : '$'}
+                  {(currency === 'INR'
+                    ? billingCycle === 'annual'
+                      ? sandboxOrder.plan.priceInrAnnual
+                      : sandboxOrder.plan.priceInrMonthly
+                    : billingCycle === 'annual'
+                    ? sandboxOrder.plan.priceUsdAnnual
+                    : sandboxOrder.plan.priceUsdMonthly
+                  ).toLocaleString()}
+                </span>
+              </div>
+              <div className="flex items-center justify-between text-xs border-t border-zinc-900 pt-2 font-mono text-[11px] text-zinc-500">
+                <span>Order Reference:</span>
+                <span>{sandboxOrder.order.orderId}</span>
+              </div>
+            </div>
+
+            {/* Test Payment Methods */}
+            <div className="space-y-2 text-xs">
+              <div className="text-zinc-300 font-semibold flex items-center gap-1.5">
+                <CreditCard size={14} className="text-indigo-400" /> Simulated Payment Methods
+              </div>
+              <div className="grid grid-cols-2 gap-2 text-[11px]">
+                <div className="p-2.5 rounded-lg bg-zinc-950 border border-zinc-800 text-zinc-300 flex items-center gap-2">
+                  <CheckCircle2 size={13} className="text-emerald-400" /> UPI (GPay/PhonePe)
+                </div>
+                <div className="p-2.5 rounded-lg bg-zinc-950 border border-zinc-800 text-zinc-300 flex items-center gap-2">
+                  <CheckCircle2 size={13} className="text-emerald-400" /> Credit / Debit Card
+                </div>
+              </div>
+            </div>
+
+            {/* Notice for Live Razorpay */}
+            <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-[11px] text-amber-300 leading-relaxed">
+              💡 <strong>Production note:</strong> To open the official live Razorpay Checkout modal for real customer UPI and cards, set <code className="px-1 py-0.5 bg-black/40 rounded text-amber-200 font-mono">FORGEOS_RAZORPAY_KEY_ID</code> and <code className="px-1 py-0.5 bg-black/40 rounded text-amber-200 font-mono">FORGEOS_RAZORPAY_KEY_SECRET</code> in your Render Environment Variables.
+            </div>
+
+            {/* Action Buttons */}
+            <div className="flex justify-end gap-3 pt-2">
+              <button
+                onClick={() => setSandboxOrder(null)}
+                className="quiet-button px-4 py-2 text-xs"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleSandboxPaymentSubmit}
+                disabled={processingCheckout}
+                className="primary-button px-5 py-2 text-xs font-bold flex items-center gap-2 shadow-lg"
+              >
+                {processingCheckout ? (
+                  <>
+                    <Loader2 size={14} className="animate-spin" />
+                    <span>Verifying...</span>
+                  </>
+                ) : (
+                  <>
+                    <Sparkles size={14} />
+                    <span>Complete Test Payment</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Cancel Subscription Modal */}
       {showCancelModal && (
