@@ -22,7 +22,7 @@ export function IntegrationsPage() {
 
   const openConnectModal = (item: IntegrationItem) => {
     setSelectedIntegration(item);
-    setAccountInput(item.account !== '-' ? item.account : 'velorix-enterprise');
+    setAccountInput(item.account !== '-' ? item.account : '');
   };
 
   const handleSaveConnection = (e: React.FormEvent) => {
@@ -35,7 +35,7 @@ export function IntegrationsPage() {
           ? {
               ...item,
               status: 'CONNECTED',
-              account: accountInput || 'velorix-prod',
+              account: accountInput,
               lastSync: new Date().toISOString(),
             }
           : item
@@ -147,7 +147,8 @@ export function IntegrationsPage() {
                 <label className="block text-zinc-300 font-medium mb-1">OAuth Token / API Secret</label>
                 <input
                   type="password"
-                  defaultValue="sk_live_token_9028140"
+                  placeholder="Enter a provider token"
+                  autoComplete="new-password"
                   className="w-full px-3 py-2 bg-zinc-800 border border-zinc-700 rounded-lg text-white"
                 />
               </div>

@@ -97,12 +97,12 @@ export function DeploymentsPage() {
       setNotice(`Pipeline triggered for ${targetProject} on ${environment}. Live build runner active.`);
       setTimeout(() => setNotice(null), 6000);
     } catch (err) {
-      console.warn('Deployment trigger error, using fallback:', err);
+      setNotice(err instanceof Error ? err.message : 'Unable to trigger deployment. Please try again.');
     }
   };
 
   const handleRollback = (projectName: string, env: string) => {
-    setNotice(`Initiated automatic instant rollback for ${projectName} on ${env}. Traffic rerouted to previous stable hash.`);
+    setNotice(`Rollback for ${projectName} on ${env} requires a backend deployment action.`);
     setTimeout(() => setNotice(null), 5000);
   };
 

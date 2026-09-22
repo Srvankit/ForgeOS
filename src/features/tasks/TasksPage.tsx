@@ -15,6 +15,7 @@ export function TasksPage() {
   const [filterStatus, setFilterStatus] = useState<string>('ALL');
   const [search, setSearch] = useState('');
   const [copied, setCopied] = useState(false);
+  const [taskError, setTaskError] = useState('');
 
   // New task form
   const [taskTitle, setTaskTitle] = useState('');
@@ -75,6 +76,7 @@ export function TasksPage() {
   const handleCreateTask = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!taskTitle.trim()) return;
+    setTaskError('');
 
     let createdId = '';
     try {
@@ -93,7 +95,7 @@ export function TasksPage() {
       setTaskTitle('');
       setShowModal(false);
     } catch (err) {
-      console.warn('Task creation error, using fallback:', err);
+      setTaskError(err instanceof Error ? err.message : 'Unable to create task. Please try again.');
     }
 
     if (!createdId) return;
@@ -121,6 +123,7 @@ export function TasksPage() {
       />
 
       <div className="space-y-6">
+        {taskError && <div role="alert" className="text-sm text-red-400">{taskError}</div>}
         {/* Top Controls */}
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2 w-full sm:w-auto">
