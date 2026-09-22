@@ -1,5 +1,7 @@
 package com.velorix.forgeos.identity.application.oauth;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
@@ -13,7 +15,8 @@ import java.util.concurrent.ConcurrentHashMap;
 @Service
 public class OAuthLoginTicketService {
 
-    private static final Duration TICKET_TTL = Duration.ofMinutes(2);
+    private static final Logger log = LoggerFactory.getLogger(OAuthLoginTicketService.class);
+    private static final Duration TICKET_TTL = Duration.ofMinutes(5);
 
     private final Optional<StringRedisTemplate> redisTemplate;
     private final Map<String, TicketEntry> inMemoryStore = new ConcurrentHashMap<>();
@@ -27,13 +30,21 @@ public class OAuthLoginTicketService {
     public String create(UUID userId) {
         String ticket = UUID.randomUUID().toString();
 
+        boolean storedInRedis = false;
         if (redisTemplate.isPresent()) {
-            redisTemplate.get().opsForValue().set(
-                    key(ticket),
-                    userId.toString(),
-                    TICKET_TTL
-            );
-        } else {
+            try {
+                redisTemplate.get().opsForValue().set(
+                        key(ticket),
+                        userId.toString(),
+                        TICKET_TTL
+                );
+                storedInRedis = true;
+            } catch (Exception ex) {
+                log.warn("Redis unavailable for OAuth ticket storage ({}), falling back to in-memory store.", ex.getMessage());
+            }
+        }
+
+        if (!storedInRedis) {
             inMemoryStore.put(ticket, new TicketEntry(userId, Instant.now().plus(TICKET_TTL)));
         }
 
@@ -46,27 +57,24 @@ public class OAuthLoginTicketService {
         }
 
         if (redisTemplate.isPresent()) {
-            String key = key(ticket);
-            String userId = redisTemplate.get().opsForValue().get(key);
+            try {
+                String key = key(ticket);
+                String userId = redisTemplate.get().opsForValue().get(key);
 
-            if (userId == null || userId.isBlank()) {
-                throw new IllegalArgumentException("OAuth login ticket is invalid or expired.");
+                if (userId != null && !userId.isBlank()) {
+                    redisTemplate.get().delete(key);
+                    return UUID.fromString(userId);
+                }
+            } catch (Exception ex) {
+                log.warn("Redis read failed for OAuth ticket ({}), checking in-memory store.", ex.getMessage());
             }
-
-            Boolean deleted = redisTemplate.get().delete(key);
-
-            if (!Boolean.TRUE.equals(deleted)) {
-                throw new IllegalArgumentException("OAuth login ticket is invalid or already used.");
-            }
-
-            return UUID.fromString(userId);
-        } else {
-            TicketEntry entry = inMemoryStore.remove(ticket);
-            if (entry == null || Instant.now().isAfter(entry.expiresAt())) {
-                throw new IllegalArgumentException("OAuth login ticket is invalid or expired.");
-            }
-            return entry.userId();
         }
+
+        TicketEntry entry = inMemoryStore.remove(ticket);
+        if (entry == null || Instant.now().isAfter(entry.expiresAt())) {
+            throw new IllegalArgumentException("OAuth login ticket is invalid or expired.");
+        }
+        return entry.userId();
     }
 
     private String key(String ticket) {

@@ -263,12 +263,13 @@ export const authApi = {
   logout(refreshToken: string): Promise<void> {
     return apiClient.post<void>('/auth/logout', { refreshToken });
   },
-  async getOAuthUrl(provider: 'google' | 'github'): Promise<string> {
-    const res = await apiClient.get<{ url: string } | string>(`/auth/oauth/${provider}`);
+  async getOAuthUrl(provider: 'google' | 'github', link: boolean = false): Promise<string> {
+    const query = link ? '?link=true' : '';
+    const res = await apiClient.get<{ url: string } | string>(`/auth/oauth/${provider}${query}`);
     if (typeof res === 'object' && res !== null && 'url' in res) {
       return res.url;
     }
-    return typeof res === 'string' ? res : `${API_BASE_URL}/auth/oauth/${provider}`;
+    return typeof res === 'string' ? res : `${API_BASE_URL}/auth/oauth/${provider}${query}`;
   },
   exchangeOAuthTicket(ticket: string): Promise<AuthResponse> {
     return apiClient.post<AuthResponse>('/auth/oauth/exchange', { ticket });
@@ -326,6 +327,12 @@ export const projectApi = {
 };
 
 export const repositoryApi = {
+  getGitHubStatus(): Promise<{ connected: boolean }> {
+    return withFallback(
+      () => apiClient.get<{ connected: boolean }>('/repositories/github/status'),
+      async () => ({ connected: false })
+    );
+  },
   listAvailableGitHubRepositories(workspaceId: string): Promise<AvailableGitHubRepository[]> {
     return apiClient.get<AvailableGitHubRepository[]>(
       `/repositories/github?workspaceId=${encodeURIComponent(workspaceId)}`

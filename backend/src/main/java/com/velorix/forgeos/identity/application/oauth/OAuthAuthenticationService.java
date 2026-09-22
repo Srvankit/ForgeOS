@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Locale;
+import java.util.UUID;
 
 @Service
 public class OAuthAuthenticationService {
@@ -74,6 +75,7 @@ public class OAuthAuthenticationService {
             existingIdentity.updateProviderEmail(normalizedEmail);
             if (profile.accessToken() != null && !profile.accessToken().isBlank()) {
                 existingIdentity.updateAccessToken(tokenEncryptionService.encrypt(profile.accessToken()));
+                externalIdentities.save(existingIdentity);
             }
 
             return loginTicketService.create(user.getId());
@@ -123,5 +125,60 @@ public class OAuthAuthenticationService {
         externalIdentities.save(identity);
 
         return loginTicketService.create(user.getId());
+    }
+
+    @Transactional
+    public void linkAccount(
+            UUID userId,
+            ExternalIdentityProvider provider,
+            OAuthUserProfile profile
+    ) {
+        if (userId == null) {
+            throw new AuthenticationFailedException("User context is required for account linking.");
+        }
+        if (profile == null || profile.providerSubject() == null || profile.providerSubject().isBlank()) {
+            throw new AuthenticationFailedException("Invalid OAuth profile for account linking.");
+        }
+
+        UserAccount user = users.findById(userId)
+                .filter(UserAccount::isActive)
+                .orElseThrow(() -> new AuthenticationFailedException("User account not found or inactive."));
+
+        String normalizedEmail = profile.email() != null ? profile.email().trim().toLowerCase(Locale.ROOT) : user.getEmail();
+        String encryptedToken = (profile.accessToken() != null && !profile.accessToken().isBlank())
+                ? tokenEncryptionService.encrypt(profile.accessToken())
+                : null;
+
+        // Check if this user already has an identity for this provider
+        ExternalIdentity userExistingIdentity = externalIdentities.findByUserIdAndProvider(userId, provider).orElse(null);
+        if (userExistingIdentity != null) {
+            userExistingIdentity.updateProviderEmail(normalizedEmail);
+            if (encryptedToken != null) {
+                userExistingIdentity.updateAccessToken(encryptedToken);
+            }
+            externalIdentities.save(userExistingIdentity);
+            return;
+        }
+
+        // Check if identity exists by provider subject
+        ExternalIdentity subjectIdentity = externalIdentities.findByProviderAndProviderSubject(provider, profile.providerSubject()).orElse(null);
+        if (subjectIdentity != null) {
+            subjectIdentity.updateProviderEmail(normalizedEmail);
+            if (encryptedToken != null) {
+                subjectIdentity.updateAccessToken(encryptedToken);
+            }
+            externalIdentities.save(subjectIdentity);
+            return;
+        }
+
+        // Create new external identity linked to this user
+        ExternalIdentity newIdentity = ExternalIdentity.create(
+                user.getId(),
+                provider,
+                profile.providerSubject(),
+                normalizedEmail,
+                encryptedToken
+        );
+        externalIdentities.save(newIdentity);
     }
 }
