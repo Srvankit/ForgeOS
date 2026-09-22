@@ -70,6 +70,36 @@ class OAuthControllerTest {
     }
 
     @Test
+    void startsGitHubOAuthFlowWithLinkWhenLinkParamIsTrue() {
+        UUID userId = UUID.randomUUID();
+        AuthenticatedUser user = new AuthenticatedUser(userId, "dev@example.com");
+        when(githubClient.isConfigured()).thenReturn(true);
+        when(stateService.create("github", userId)).thenReturn("state-link-123");
+        when(githubClient.buildAuthorizationUrl("state-link-123"))
+                .thenReturn("https://github.com/login/oauth/authorize?client_id=123&state=state-link-123");
+
+        ResponseEntity<?> result = controller.github(user, true, new MockHttpServletRequest());
+
+        assertThat(result.getStatusCode()).isEqualTo(HttpStatus.FOUND);
+        assertThat(result.getHeaders().getLocation()).hasToString("https://github.com/login/oauth/authorize?client_id=123&state=state-link-123");
+    }
+
+    @Test
+    void startsGitHubOAuthFlowAsLoginEvenIfUserPresentWhenLinkParamIsFalse() {
+        UUID userId = UUID.randomUUID();
+        AuthenticatedUser user = new AuthenticatedUser(userId, "dev@example.com");
+        when(githubClient.isConfigured()).thenReturn(true);
+        when(stateService.create("github", null)).thenReturn("state-login-123");
+        when(githubClient.buildAuthorizationUrl("state-login-123"))
+                .thenReturn("https://github.com/login/oauth/authorize?client_id=123&state=state-login-123");
+
+        ResponseEntity<?> result = controller.github(user, false, new MockHttpServletRequest());
+
+        assertThat(result.getStatusCode()).isEqualTo(HttpStatus.FOUND);
+        assertThat(result.getHeaders().getLocation()).hasToString("https://github.com/login/oauth/authorize?client_id=123&state=state-login-123");
+    }
+
+    @Test
     void startsGoogleOAuthFlow() {
         when(googleClient.isConfigured()).thenReturn(true);
         when(stateService.create("google", null)).thenReturn("state-abc");

@@ -81,16 +81,27 @@ public class OAuthAuthenticationService {
             return loginTicketService.create(user.getId());
         }
 
-        /*
-         * Do not automatically merge an OAuth identity into an existing
-         * password account merely because the email address matches.
-         *
-         * Account linking should be an explicit authenticated action.
-         */
-        if (users.findByEmailIgnoreCase(normalizedEmail).isPresent()) {
-            throw new AuthenticationFailedException(
-                    "An account already exists for this email. Sign in to that account and link the provider explicitly."
-            );
+        UserAccount existingUser = users.findByEmailIgnoreCase(normalizedEmail).orElse(null);
+        if (existingUser != null) {
+            ExternalIdentity identity = externalIdentities.findByUserIdAndProvider(existingUser.getId(), provider).orElse(null);
+            if (identity == null) {
+                identity = ExternalIdentity.create(
+                        existingUser.getId(),
+                        provider,
+                        profile.providerSubject(),
+                        normalizedEmail,
+                        profile.accessToken() == null || profile.accessToken().isBlank()
+                                ? null
+                                : tokenEncryptionService.encrypt(profile.accessToken())
+                );
+            } else {
+                identity.updateProviderEmail(normalizedEmail);
+                if (profile.accessToken() != null && !profile.accessToken().isBlank()) {
+                    identity.updateAccessToken(tokenEncryptionService.encrypt(profile.accessToken()));
+                }
+            }
+            externalIdentities.save(identity);
+            return loginTicketService.create(existingUser.getId());
         }
 
         String displayName = profile.displayName();

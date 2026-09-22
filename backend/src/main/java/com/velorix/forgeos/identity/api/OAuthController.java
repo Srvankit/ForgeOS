@@ -73,7 +73,7 @@ public class OAuthController {
             return handleNotConfigured("Google", request);
         }
 
-        UUID linkUserId = (user != null || link) && user != null ? user.userId() : null;
+        UUID linkUserId = link && user != null ? user.userId() : null;
         String state = stateService.create("google", linkUserId);
         String authorizationUrl = googleClient.buildAuthorizationUrl(state);
 
@@ -99,7 +99,7 @@ public class OAuthController {
             return handleNotConfigured("GitHub", request);
         }
 
-        UUID linkUserId = (user != null || link) && user != null ? user.userId() : null;
+        UUID linkUserId = link && user != null ? user.userId() : null;
         String state = stateService.create("github", linkUserId);
         String authorizationUrl = githubClient.buildAuthorizationUrl(state);
 
