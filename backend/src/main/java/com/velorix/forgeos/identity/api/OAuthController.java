@@ -57,30 +57,42 @@ public class OAuthController {
     @GetMapping("/google")
     @SecurityRequirements
     @Operation(summary = "Start Google OAuth")
-    public ResponseEntity<Void> google() {
+    public ResponseEntity<?> google(HttpServletRequest request) {
         if (!googleClient.isConfigured()) {
             return errorRedirect("Google sign-in is not configured on the backend. Set FORGEOS_OAUTH_GOOGLE_CLIENT_ID and FORGEOS_OAUTH_GOOGLE_CLIENT_SECRET on the Render backend service, then redeploy.");
         }
 
         String state = stateService.create("google");
+        String authorizationUrl = googleClient.buildAuthorizationUrl(state);
+
+        String accept = request != null ? request.getHeader(HttpHeaders.ACCEPT) : null;
+        if (accept != null && accept.contains("application/json") && !accept.contains("text/html")) {
+            return ResponseEntity.ok(new OAuthUrlResponse(authorizationUrl));
+        }
 
         return ResponseEntity.status(HttpStatus.FOUND)
-                .location(URI.create(googleClient.buildAuthorizationUrl(state)))
+                .location(URI.create(authorizationUrl))
                 .build();
     }
 
     @GetMapping("/github")
     @SecurityRequirements
     @Operation(summary = "Start GitHub OAuth")
-    public ResponseEntity<Void> github() {
+    public ResponseEntity<?> github(HttpServletRequest request) {
         if (!githubClient.isConfigured()) {
             return errorRedirect("GitHub sign-in is not configured on the backend. Set FORGEOS_OAUTH_GITHUB_CLIENT_ID and FORGEOS_OAUTH_GITHUB_CLIENT_SECRET on the Render backend service, then redeploy.");
         }
 
         String state = stateService.create("github");
+        String authorizationUrl = githubClient.buildAuthorizationUrl(state);
+
+        String accept = request != null ? request.getHeader(HttpHeaders.ACCEPT) : null;
+        if (accept != null && accept.contains("application/json") && !accept.contains("text/html")) {
+            return ResponseEntity.ok(new OAuthUrlResponse(authorizationUrl));
+        }
 
         return ResponseEntity.status(HttpStatus.FOUND)
-                .location(URI.create(githubClient.buildAuthorizationUrl(state)))
+                .location(URI.create(authorizationUrl))
                 .build();
     }
 
@@ -175,5 +187,8 @@ public class OAuthController {
     }
 
     public record OAuthCallbackResponse(String ticket) {
+    }
+
+    public record OAuthUrlResponse(String url) {
     }
 }

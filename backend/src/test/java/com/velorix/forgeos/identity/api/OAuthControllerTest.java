@@ -59,7 +59,7 @@ class OAuthControllerTest {
         when(githubClient.buildAuthorizationUrl("state-123"))
                 .thenReturn("https://github.com/login/oauth/authorize?client_id=123&state=state-123");
 
-        ResponseEntity<Void> result = controller.github();
+        ResponseEntity<?> result = controller.github(new MockHttpServletRequest());
 
         assertThat(result.getStatusCode()).isEqualTo(HttpStatus.FOUND);
         assertThat(result.getHeaders().getLocation()).hasToString("https://github.com/login/oauth/authorize?client_id=123&state=state-123");
@@ -72,10 +72,26 @@ class OAuthControllerTest {
         when(googleClient.buildAuthorizationUrl("state-abc"))
                 .thenReturn("https://accounts.google.com/o/oauth2/v2/auth?client_id=xyz&state=state-abc");
 
-        ResponseEntity<Void> result = controller.google();
+        ResponseEntity<?> result = controller.google(new MockHttpServletRequest());
 
         assertThat(result.getStatusCode()).isEqualTo(HttpStatus.FOUND);
         assertThat(result.getHeaders().getLocation()).hasToString("https://accounts.google.com/o/oauth2/v2/auth?client_id=xyz&state=state-abc");
+    }
+
+    @Test
+    void startsGoogleOAuthFlowWithJsonResponseWhenAcceptHeaderPresent() {
+        when(googleClient.isConfigured()).thenReturn(true);
+        when(stateService.create("google")).thenReturn("state-abc");
+        when(googleClient.buildAuthorizationUrl("state-abc"))
+                .thenReturn("https://accounts.google.com/o/oauth2/v2/auth?client_id=xyz&state=state-abc");
+
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.addHeader("Accept", "application/json");
+
+        ResponseEntity<?> result = controller.google(request);
+
+        assertThat(result.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(result.getBody()).isEqualTo(new OAuthController.OAuthUrlResponse("https://accounts.google.com/o/oauth2/v2/auth?client_id=xyz&state=state-abc"));
     }
 
     @Test
@@ -155,7 +171,7 @@ class OAuthControllerTest {
     void redirectsMissingProviderConfigurationToFrontend() {
         when(githubClient.isConfigured()).thenReturn(false);
 
-        ResponseEntity<Void> result = controller.github();
+        ResponseEntity<?> result = controller.github(new MockHttpServletRequest());
 
         assertThat(result.getStatusCode()).isEqualTo(HttpStatus.FOUND);
         assertThat(result.getHeaders().getLocation()).hasToString(

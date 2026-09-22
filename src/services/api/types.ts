@@ -222,6 +222,7 @@ export interface AiChatMessagePayload {
 export interface AiChatRequest {
   prompt: string;
   model?: string;
+  conversationId?: string;
   history?: AiChatMessagePayload[];
 }
 
@@ -231,6 +232,36 @@ export interface AiChatResponse {
   tokensUsed: number;
   model: string;
   timestamp: string;
+  conversationId?: string;
+}
+
+export interface AiMessageItem {
+  id: string;
+  conversationId: string;
+  sender: 'user' | 'assistant';
+  content: string;
+  model?: string;
+  tokensUsed?: number;
+  recommendations?: string[];
+  createdAt: string;
+}
+
+export interface AiConversationSummary {
+  id: string;
+  title: string;
+  model: string;
+  createdAt: string;
+  updatedAt: string;
+  messageCount: number;
+}
+
+export interface AiConversationDetail {
+  id: string;
+  title: string;
+  model: string;
+  createdAt: string;
+  updatedAt: string;
+  messages: AiMessageItem[];
 }
 
 export interface GitFileNode {

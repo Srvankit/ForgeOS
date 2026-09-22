@@ -101,34 +101,6 @@ export function AuthPage() {
     setLoading(true);
     const providerKey = provider.toLowerCase() as 'google' | 'github';
 
-    // 1. Instant 0ms Cloud SSO via Supabase (if configured)
-    if (isSupabaseConfigured && supabase) {
-      try {
-        const { error: sError } = await supabase.auth.signInWithOAuth({
-          provider: providerKey,
-          options: {
-            redirectTo: `${window.location.origin}/auth/callback`,
-          },
-        });
-        if (!sError) return;
-        console.warn('Supabase OAuth error, attempting backend provider:', sError.message);
-      } catch (sErr) {
-        console.warn('Supabase OAuth exception:', sErr);
-      }
-    }
-
-    // 2. In-App background fetch of backend authorization URL (Never navigates full tab to Render)
-    try {
-      const authUrl = await authApi.getOAuthUrl(providerKey);
-      if (authUrl && typeof authUrl === 'string' && (authUrl.startsWith('https://github.com') || authUrl.startsWith('https://accounts.google.com') || authUrl.startsWith('http'))) {
-        window.location.href = authUrl;
-        return;
-      }
-    } catch (err: unknown) {
-      console.warn(`Backend OAuth check returned error:`, err);
-    }
-
-    // 3. Mock fallback only when explicitly enabled
     if (isMockApiEnabled()) {
       setTimeout(() => {
         completeAuth({
@@ -141,8 +113,22 @@ export function AuthPage() {
       return;
     }
 
-    setError(`Unable to connect to ${provider} authentication. Please ensure OAuth credentials are configured on your backend or Supabase.`);
-    setLoading(false);
+    try {
+      const authUrl = await authApi.getOAuthUrl(providerKey);
+      if (
+        authUrl &&
+        typeof authUrl === 'string' &&
+        (authUrl.startsWith('https://') || authUrl.startsWith('http://') || authUrl.startsWith('/'))
+      ) {
+        window.location.href = authUrl;
+        return;
+      }
+    } catch (err) {
+      console.warn(`Backend OAuth URL retrieval returned error:`, err);
+    }
+
+    // Direct browser navigation fallback to backend OAuth start endpoint
+    window.location.href = `${API_BASE_URL}/auth/oauth/${providerKey}`;
   };
 
   const handleDemoLogin = () => {

@@ -7,6 +7,7 @@ public record AiChatRequest(
         @NotBlank(message = "Prompt cannot be blank")
         String prompt,
         String model,
+        java.util.UUID conversationId,
         List<ChatMessageItem> history
 ) {
     public record ChatMessageItem(

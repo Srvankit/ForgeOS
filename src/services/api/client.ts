@@ -15,6 +15,8 @@ import type {
   AuthResponse,
   AiChatRequest,
   AiChatResponse,
+  AiConversationSummary,
+  AiConversationDetail,
   GitFileNode,
   GitCommitItem,
   GitFileBlob,
@@ -45,7 +47,22 @@ export const API_BASE_URL = getApiBaseUrl();
 export const AUTH_CHANGED_EVENT = 'forgeos:auth-changed';
 
 export function notifyAuthChanged(): void {
-  window.dispatchEvent(new Event(AUTH_CHANGED_EVENT));
+  if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+    window.dispatchEvent(new Event(AUTH_CHANGED_EVENT));
+  }
+}
+
+function getStoredToken(key: string): string | null {
+  if (typeof window !== 'undefined' && window.localStorage) {
+    return window.localStorage.getItem(key);
+  }
+  return null;
+}
+
+function setStoredItem(key: string, val: string): void {
+  if (typeof window !== 'undefined' && window.localStorage) {
+    window.localStorage.setItem(key, val);
+  }
 }
 
 export function isMockApiEnabled(): boolean {
@@ -73,7 +90,7 @@ export class ApiError extends Error {
 let refreshRequest: Promise<boolean> | null = null;
 
 async function refreshAccessToken(): Promise<boolean> {
-  const refreshToken = window.localStorage.getItem('forgeos.refreshToken');
+  const refreshToken = getStoredToken('forgeos.refreshToken');
   if (!refreshToken) return false;
 
   if (!refreshRequest) {
@@ -84,15 +101,18 @@ async function refreshAccessToken(): Promise<boolean> {
     })
       .then(async (response) => {
         if (!response.ok) return false;
-        const auth = await response.json() as AuthResponse;
-        window.localStorage.setItem('forgeos.accessToken', auth.accessToken);
-        window.localStorage.setItem('forgeos.refreshToken', auth.refreshToken);
-        window.localStorage.setItem('forgeos.user', JSON.stringify({
-          id: auth.user.id,
-          name: auth.user.displayName,
-          email: auth.user.email,
-          role: 'Owner',
-        }));
+        const auth = (await response.json()) as AuthResponse;
+        setStoredItem('forgeos.accessToken', auth.accessToken);
+        setStoredItem('forgeos.refreshToken', auth.refreshToken);
+        setStoredItem(
+          'forgeos.user',
+          JSON.stringify({
+            id: auth.user.id,
+            name: auth.user.displayName,
+            email: auth.user.email,
+            role: 'Owner',
+          })
+        );
         notifyAuthChanged();
         return true;
       })
@@ -116,7 +136,7 @@ async function request<T>(
     ...(options?.headers as Record<string, string> | undefined),
   };
 
-  const accessToken = window.localStorage.getItem('forgeos.accessToken');
+  const accessToken = getStoredToken('forgeos.accessToken');
   if (accessToken) {
     headers.Authorization = `Bearer ${accessToken}`;
   }
@@ -238,8 +258,12 @@ export const authApi = {
   logout(refreshToken: string): Promise<void> {
     return apiClient.post<void>('/auth/logout', { refreshToken });
   },
-  getOAuthUrl(provider: 'google' | 'github'): Promise<string> {
-    return apiClient.get<string>(`/auth/oauth/${provider}`);
+  async getOAuthUrl(provider: 'google' | 'github'): Promise<string> {
+    const res = await apiClient.get<{ url: string } | string>(`/auth/oauth/${provider}`);
+    if (typeof res === 'object' && res !== null && 'url' in res) {
+      return res.url;
+    }
+    return typeof res === 'string' ? res : `${API_BASE_URL}/auth/oauth/${provider}`;
   },
   exchangeOAuthTicket(ticket: string): Promise<AuthResponse> {
     return apiClient.post<AuthResponse>('/auth/oauth/exchange', { ticket });
@@ -607,6 +631,18 @@ export const adminApi = {
 };
 
 export const aiApi = {
+  listConversations(workspaceId: string): Promise<AiConversationSummary[]> {
+    return apiClient.get<AiConversationSummary[]>(`/workspaces/${workspaceId}/ai/conversations`);
+  },
+  getConversation(workspaceId: string, conversationId: string): Promise<AiConversationDetail> {
+    return apiClient.get<AiConversationDetail>(`/workspaces/${workspaceId}/ai/conversations/${conversationId}`);
+  },
+  createConversation(workspaceId: string, title?: string, model?: string): Promise<AiConversationSummary> {
+    return apiClient.post<AiConversationSummary>(`/workspaces/${workspaceId}/ai/conversations`, { title, model });
+  },
+  deleteConversation(workspaceId: string, conversationId: string): Promise<void> {
+    return apiClient.delete<void>(`/workspaces/${workspaceId}/ai/conversations/${conversationId}`);
+  },
   sendChat(workspaceId: string, payload: AiChatRequest): Promise<AiChatResponse> {
     return apiClient.post<AiChatResponse>(`/workspaces/${workspaceId}/ai/chat`, payload);
   },

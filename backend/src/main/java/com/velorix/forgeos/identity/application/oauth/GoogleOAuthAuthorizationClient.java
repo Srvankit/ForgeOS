@@ -63,7 +63,7 @@ public class GoogleOAuthAuthorizationClient implements OAuthAuthorizationClient,
                 .queryParam("client_id", provider.getClientId())
                 .queryParam("redirect_uri", provider.getRedirectUri())
                 .queryParam("response_type", "code")
-                .queryParam("scope", "openid", "profile", "email")
+                .queryParam("scope", "openid profile email")
                 .queryParam("state", state)
                 .queryParam("access_type", "offline")
                 .queryParam("prompt", "select_account")
@@ -89,6 +89,7 @@ public class GoogleOAuthAuthorizationClient implements OAuthAuthorizationClient,
                 .post()
                 .uri(TOKEN_ENDPOINT)
                 .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .header("Accept", MediaType.APPLICATION_JSON_VALUE)
                 .body(form)
                 .retrieve()
                 .body(JsonNode.class);

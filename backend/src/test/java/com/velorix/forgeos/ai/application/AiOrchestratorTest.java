@@ -1,6 +1,10 @@
 package com.velorix.forgeos.ai.application;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.velorix.forgeos.ai.domain.AiConversation;
 import com.velorix.forgeos.ai.infrastructure.AgentTaskRepository;
+import com.velorix.forgeos.ai.infrastructure.AiConversationRepository;
+import com.velorix.forgeos.ai.infrastructure.AiMessageRepository;
 import com.velorix.forgeos.analytics.domain.VcsEvent;
 import com.velorix.forgeos.analytics.infrastructure.VcsEventRepository;
 import com.velorix.forgeos.deployment.domain.Deployment;
@@ -21,12 +25,10 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -44,10 +46,15 @@ class AiOrchestratorTest {
     @Mock
     private AgentTaskRepository agentTaskRepository;
     @Mock
+    private AiConversationRepository conversationRepository;
+    @Mock
+    private AiMessageRepository messageRepository;
+    @Mock
     private AuditService auditService;
     @Mock
     private GeminiAiProvider geminiAiProvider;
 
+    private ObjectMapper objectMapper;
     private EmbeddedDomainReasoningEngine embeddedReasoningEngine;
     private AiOrchestrator aiOrchestrator;
 
@@ -56,6 +63,7 @@ class AiOrchestratorTest {
 
     @BeforeEach
     void setUp() {
+        objectMapper = new ObjectMapper();
         embeddedReasoningEngine = new EmbeddedDomainReasoningEngine();
         aiOrchestrator = new AiOrchestrator(
                 workspaceAccessService,
@@ -63,9 +71,12 @@ class AiOrchestratorTest {
                 vcsEventRepository,
                 deploymentRepository,
                 agentTaskRepository,
+                conversationRepository,
+                messageRepository,
                 auditService,
                 geminiAiProvider,
-                embeddedReasoningEngine
+                embeddedReasoningEngine,
+                objectMapper
         );
 
         user = new AuthenticatedUser(UUID.randomUUID(), "test@velorix.com");
@@ -99,25 +110,36 @@ class AiOrchestratorTest {
         );
         when(deploymentRepository.findByWorkspaceIdOrderByDeployedAtDesc(workspaceId)).thenReturn(List.of(dep));
 
+        AiConversation mockConv = AiConversation.create(workspaceId, "Checkout", "Forge Reasoning R1");
+        mockConv.setId(UUID.randomUUID());
+        when(conversationRepository.save(any())).thenReturn(mockConv);
+
         AiChatRequest request = new AiChatRequest(
                 "How can we improve checkout error handling?",
                 "Forge Reasoning R1",
+                null,
                 List.of()
         );
 
         AiChatResponse response = aiOrchestrator.chat(user, workspaceId, request);
 
         assertThat(response).isNotNull();
-        assertThat(response.text()).contains("Diagnostic Findings");
+        assertThat(response.text()).contains("Checkout & Payment Resilience");
         assertThat(response.recommendations()).isNotEmpty();
         assertThat(response.tokensUsed()).isGreaterThan(0);
 
         verify(workspaceAccessService).requireMembership(user, workspaceId);
         verify(auditService).record(any());
+        verify(conversationRepository).save(any());
+        verify(messageRepository, org.mockito.Mockito.atLeastOnce()).save(any());
     }
 
     @Test
     void completesWithGeminiWhenConfigured() {
+        AiConversation mockConv = AiConversation.create(workspaceId, "Explain", "gemini-1.5-flash");
+        mockConv.setId(UUID.randomUUID());
+        when(conversationRepository.save(any())).thenReturn(mockConv);
+
         when(geminiAiProvider.isConfigured()).thenReturn(true);
         when(geminiAiProvider.complete(any(), any(), any(), any())).thenReturn(
                 Optional.of(new AiChatResponse(
@@ -129,10 +151,22 @@ class AiOrchestratorTest {
                 ))
         );
 
-        AiChatRequest request = new AiChatRequest("Explain rate limiting", "gemini-1.5-flash", List.of());
+        AiChatRequest request = new AiChatRequest("Explain rate limiting", "gemini-1.5-flash", null, List.of());
         AiChatResponse response = aiOrchestrator.chat(user, workspaceId, request);
 
         assertThat(response.text()).isEqualTo("Gemini analysis completed successfully.");
         assertThat(response.model()).isEqualTo("Gemini 1.5 Flash");
+    }
+
+    @Test
+    void listsAndRetrievesConversations() {
+        AiConversation mockConv = AiConversation.create(workspaceId, "Test Conv", "gemini-1.5-flash");
+        mockConv.setId(UUID.randomUUID());
+        when(conversationRepository.findByWorkspaceIdOrderByUpdatedAtDesc(workspaceId)).thenReturn(List.of(mockConv));
+        when(messageRepository.findByConversationIdOrderByCreatedAtAsc(mockConv.getId())).thenReturn(List.of());
+
+        List<AiOrchestrator.ConversationSummaryDto> list = aiOrchestrator.listConversations(user, workspaceId);
+        assertThat(list).hasSize(1);
+        assertThat(list.get(0).title()).isEqualTo("Test Conv");
     }
 }
