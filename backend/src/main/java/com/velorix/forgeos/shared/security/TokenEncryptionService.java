@@ -1,6 +1,7 @@
 package com.velorix.forgeos.shared.security;
 
 import com.velorix.forgeos.config.ForgeOsProperties;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import javax.crypto.Cipher;
@@ -24,6 +25,7 @@ public class TokenEncryptionService {
     private final ForgeOsSecurityProperties securityProperties;
     private final SecureRandom random = new SecureRandom();
 
+    @Autowired
     public TokenEncryptionService(ForgeOsProperties properties, ForgeOsSecurityProperties securityProperties) {
         this.properties = properties;
         this.securityProperties = securityProperties;
@@ -31,6 +33,10 @@ public class TokenEncryptionService {
 
     public TokenEncryptionService(ForgeOsProperties properties) {
         this(properties, new ForgeOsSecurityProperties());
+    }
+
+    public TokenEncryptionService() {
+        this(new ForgeOsProperties(), new ForgeOsSecurityProperties());
     }
 
     public String encrypt(String plaintext) {
