@@ -21,10 +21,16 @@ public class TokenEncryptionService {
 
     private static final String TRANSFORMATION = "AES/GCM/NoPadding";
     private final ForgeOsProperties properties;
+    private final ForgeOsSecurityProperties securityProperties;
     private final SecureRandom random = new SecureRandom();
 
-    public TokenEncryptionService(ForgeOsProperties properties) {
+    public TokenEncryptionService(ForgeOsProperties properties, ForgeOsSecurityProperties securityProperties) {
         this.properties = properties;
+        this.securityProperties = securityProperties;
+    }
+
+    public TokenEncryptionService(ForgeOsProperties properties) {
+        this(properties, new ForgeOsSecurityProperties());
     }
 
     public String encrypt(String plaintext) {
@@ -66,7 +72,9 @@ public class TokenEncryptionService {
     }
 
     private SecretKeySpec aesKey() {
-        String configured = properties.getEncryption().getProviderTokenKey();
+        String configured = properties != null && properties.getEncryption() != null
+                ? properties.getEncryption().getProviderTokenKey()
+                : null;
         byte[] key;
         if (configured != null && !configured.isBlank()) {
             try {
@@ -83,7 +91,9 @@ public class TokenEncryptionService {
             }
         } else {
             // Deterministic 256-bit AES key fallback derived from JWT secret or system fallback
-            String secret = properties.getSecurity().getJwt().getSecret();
+            String secret = (securityProperties != null && securityProperties.getJwt() != null)
+                    ? securityProperties.getJwt().getSecret()
+                    : null;
             if (secret == null || secret.isBlank()) {
                 secret = "forgeos-production-token-encryption-default-key-seed-32bytes!";
             }
