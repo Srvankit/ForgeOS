@@ -47,7 +47,9 @@ public class GitHubOAuthAuthorizationClient implements OAuthAuthorizationClient,
 
     @Override
     public boolean isConfigured() {
-        return properties.getOauth().getGithub().isConfigured();
+        ForgeOsProperties.Provider provider = properties.getOauth().getGithub();
+        return provider.isConfigured()
+                && provider.getRedirectUri().endsWith("/api/v1/auth/oauth/github/callback");
     }
 
     @Override
