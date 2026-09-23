@@ -15,7 +15,7 @@ import {
   Loader2
 } from 'lucide-react';
 import { PageHeader } from '../../components/layout/PageHeader';
-import { API_BASE_URL, projectApi, repositoryApi } from '../../services/api/client';
+import { API_BASE_URL, authApi, projectApi, repositoryApi } from '../../services/api/client';
 import type { AvailableGitHubRepository, DashboardProject, RepositoryItem } from '../../services/api/types';
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { RepoFileViewer } from './components/RepoFileViewer';
@@ -49,6 +49,27 @@ export function RepositoriesPage() {
   const [creatingPr, setCreatingPr] = useState(false);
   const [toastNotice, setToastNotice] = useState<string | null>(null);
 
+  // Check URL query params for OAuth link callback
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const connected = params.get('connected');
+    const error = params.get('error');
+
+    if (connected === 'github') {
+      setToastNotice('🎉 GitHub account connected successfully! Loading your repositories...');
+      window.history.replaceState({}, document.title, window.location.pathname);
+      setGithubConnected(true);
+      if (activeWorkspaceId) {
+        repositoryApi.listAvailableGitHubRepositories(activeWorkspaceId)
+          .then((data) => setAvailableGitHubRepos(data))
+          .catch(() => {});
+      }
+    } else if (error) {
+      setToastNotice(`GitHub connection failed: ${decodeURIComponent(error)}`);
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+  }, [activeWorkspaceId]);
+
   useEffect(() => {
     if (!activeWorkspaceId) return;
     setLoading(true);
@@ -65,6 +86,17 @@ export function RepositoriesPage() {
         setGithubConnected(false);
       });
   }, [activeWorkspaceId]);
+
+  const handleConnectGitHub = async () => {
+    setGithubLoading(true);
+    try {
+      const url = await authApi.getOAuthUrl('github', true);
+      window.location.href = url;
+    } catch (err: any) {
+      setToastNotice(err?.message || 'Failed to initiate GitHub authentication. Ensure OAuth is configured.');
+      setGithubLoading(false);
+    }
+  };
 
   // Real-time SSE listener
   const handleWorkspaceEvent = useCallback((event: WorkspaceStreamEvent) => {
@@ -206,15 +238,16 @@ export function RepositoriesPage() {
           <button
             onClick={() => {
               if (!githubConnected) {
-                setGithubLoading(true);
-                window.location.assign(`${API_BASE_URL}/auth/oauth/github`);
+                handleConnectGitHub();
                 return;
               }
               openConnectModal();
             }}
+            disabled={githubLoading}
             className="primary-button inline-flex items-center gap-2 px-4 py-2 text-sm font-medium w-full sm:w-auto justify-center"
           >
-            <Plus size={16} /> {githubConnected ? 'Connect Repository' : githubLoading ? 'Opening GitHub…' : 'Connect GitHub'}
+            {githubLoading ? <Loader2 size={16} className="animate-spin" /> : <Plus size={16} />}
+            {githubConnected ? 'Connect Repository' : githubLoading ? 'Connecting GitHub…' : 'Connect GitHub'}
           </button>
         </div>
 

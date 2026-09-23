@@ -57,7 +57,7 @@ public class GeminiAiProvider implements AiProvider {
             return Optional.empty();
         }
 
-        String targetModel = requestedModel != null && requestedModel.contains("gemini")
+        String targetModel = requestedModel != null && (requestedModel.contains("gemini") || requestedModel.contains("flash") || requestedModel.contains("pro"))
                 ? requestedModel
                 : defaultModel;
 
@@ -70,17 +70,20 @@ public class GeminiAiProvider implements AiProvider {
 
             if (history != null) {
                 for (AiChatRequest.ChatMessageItem item : history) {
-                    String role = "user".equalsIgnoreCase(item.sender()) ? "user" : "model";
-                    contents.add(new ContentPart(role, List.of(new TextPart(item.content()))));
+                    if (item.content() != null && !item.content().isBlank()) {
+                        String role = "user".equalsIgnoreCase(item.sender()) ? "user" : "model";
+                        contents.add(new ContentPart(role, List.of(new TextPart(item.content()))));
+                    }
                 }
             }
 
-            contents.add(new ContentPart("user", List.of(new TextPart(
-                    (systemInstruction != null && !systemInstruction.isBlank() ? systemInstruction + "\n\n" : "")
-                            + prompt
-            ))));
+            contents.add(new ContentPart("user", List.of(new TextPart(prompt))));
 
-            GeminiPayload payload = new GeminiPayload(contents);
+            Object systemInstructionPart = (systemInstruction != null && !systemInstruction.isBlank())
+                    ? new SystemInstruction(List.of(new TextPart(systemInstruction)))
+                    : null;
+
+            GeminiPayload payload = new GeminiPayload(contents, systemInstructionPart, new GenerationConfig(0.7, 4096));
             String jsonPayload = objectMapper.writeValueAsString(payload);
 
             URL url = URI.create(endpoint).toURL();
@@ -88,7 +91,7 @@ public class GeminiAiProvider implements AiProvider {
             conn.setRequestMethod("POST");
             conn.setRequestProperty("Content-Type", "application/json");
             conn.setConnectTimeout(10000);
-            conn.setReadTimeout(15000);
+            conn.setReadTimeout(25000);
             conn.setDoOutput(true);
 
             try (OutputStream os = conn.getOutputStream()) {
@@ -107,17 +110,23 @@ public class GeminiAiProvider implements AiProvider {
                         List<String> recommendations = extractRecommendations(responseText);
                         int totalTokens = root.path("usageMetadata").path("totalTokenCount").asInt((prompt.length() + responseText.length()) / 4);
 
+                        String friendlyModelName = targetModel.contains("flash") ? "Gemini 1.5 Flash"
+                                : targetModel.contains("pro") ? "Gemini 1.5 Pro" : targetModel;
+
                         return Optional.of(new AiChatResponse(
                                 responseText,
                                 recommendations,
                                 totalTokens,
-                                "Gemini 1.5 Flash",
+                                friendlyModelName,
                                 Instant.now()
                         ));
                     }
                 }
             } else {
-                log.warn("Gemini API returned non-2xx status code: {}", statusCode);
+                try (InputStream errStream = conn.getErrorStream()) {
+                    String errBody = errStream != null ? new String(errStream.readAllBytes(), StandardCharsets.UTF_8) : "";
+                    log.warn("Gemini API returned status code {}: {}", statusCode, errBody);
+                }
             }
         } catch (Exception ex) {
             log.warn("Gemini API call failed, falling back to embedded reasoning: {}", ex.getMessage());
@@ -128,28 +137,39 @@ public class GeminiAiProvider implements AiProvider {
 
     private List<String> extractRecommendations(String text) {
         List<String> recs = new ArrayList<>();
+        if (text == null || text.isBlank()) {
+            return recs;
+        }
+
         String[] lines = text.split("\n");
         for (String line : lines) {
             String trimmed = line.trim();
             if ((trimmed.startsWith("- ") || trimmed.startsWith("* ") || trimmed.matches("^\\d+\\.\\s+.*"))
-                    && trimmed.length() > 10 && trimmed.length() < 250) {
-                String cleaned = trimmed.replaceFirst("^[-*\\d.]+\\s*", "").trim();
-                if (!cleaned.isBlank()) {
+                    && trimmed.length() > 15 && trimmed.length() < 250) {
+                String cleaned = trimmed.replaceFirst("^[-*\\d.]+\\s*", "").replaceAll("[`*]", "").trim();
+                if (!cleaned.isBlank() && isDevOpsAction(cleaned)) {
                     recs.add(cleaned);
                 }
             }
-            if (recs.size() >= 4) {
+            if (recs.size() >= 3) {
                 break;
             }
-        }
-        if (recs.isEmpty()) {
-            recs.add("Verify changes with automated CI test runs.");
-            recs.add("Ensure deployment health checks pass before rolling out.");
         }
         return recs;
     }
 
-    private record GeminiPayload(List<Object> contents) {}
+    private boolean isDevOpsAction(String text) {
+        String lower = text.toLowerCase();
+        return lower.contains("deploy") || lower.contains("test") || lower.contains("build")
+                || lower.contains("refactor") || lower.contains("configure") || lower.contains("run")
+                || lower.contains("optimize") || lower.contains("add") || lower.contains("implement")
+                || lower.contains("monitor") || lower.contains("update") || lower.contains("fix")
+                || lower.contains("task");
+    }
+
+    private record GeminiPayload(List<Object> contents, Object system_instruction, GenerationConfig generationConfig) {}
+    private record SystemInstruction(List<TextPart> parts) {}
+    private record GenerationConfig(double temperature, int maxOutputTokens) {}
     private record ContentPart(String role, List<TextPart> parts) {}
     private record TextPart(String text) {}
 }

@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { Sparkles, AlertCircle, ArrowLeft } from 'lucide-react';
 import { ROUTES } from '../../constants/routes';
 import { authApi, notifyAuthChanged } from '../../services/api/client';
+import { supabase, isSupabaseConfigured } from '../../services/supabase/client';
 
 export function AuthCallbackPage() {
   const [searchParams] = useSearchParams();
@@ -11,7 +12,7 @@ export function AuthCallbackPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const errorParam = searchParams.get('error');
+    const errorParam = searchParams.get('error') || searchParams.get('error_description');
     const ticketParam = searchParams.get('ticket');
 
     if (errorParam) {
@@ -20,37 +21,100 @@ export function AuthCallbackPage() {
       return;
     }
 
-    if (!ticketParam) {
-      setError('No authentication ticket was received from the identity provider.');
-      setLoading(false);
+    // 1. Backend OAuth ticket exchange
+    if (ticketParam) {
+      authApi
+        .exchangeOAuthTicket(ticketParam)
+        .then((res) => {
+          localStorage.removeItem('forgeos.loggedOut');
+          localStorage.setItem('forgeos.accessToken', res.accessToken);
+          if (res.refreshToken) {
+            localStorage.setItem('forgeos.refreshToken', res.refreshToken);
+          }
+          localStorage.setItem(
+            'forgeos.user',
+            JSON.stringify({
+              id: res.user.id,
+              name: res.user.displayName,
+              email: res.user.email,
+              role: 'Owner',
+            })
+          );
+          notifyAuthChanged();
+          navigate(ROUTES.dashboard, { replace: true });
+        })
+        .catch((err) => {
+          console.error('OAuth ticket exchange failed:', err);
+          setError('Failed to complete authentication exchange. The ticket may have expired. Please try signing in again.');
+          setLoading(false);
+        });
       return;
     }
 
-    authApi
-      .exchangeOAuthTicket(ticketParam)
-      .then((res) => {
-        localStorage.removeItem('forgeos.loggedOut');
-        localStorage.setItem('forgeos.accessToken', res.accessToken);
-        if (res.refreshToken) {
-          localStorage.setItem('forgeos.refreshToken', res.refreshToken);
+    // 2. Supabase Cloud OAuth session check
+    if (isSupabaseConfigured && supabase) {
+      const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
+        if (session?.user) {
+          localStorage.removeItem('forgeos.loggedOut');
+          localStorage.setItem('forgeos.accessToken', session.access_token);
+          if (session.refresh_token) {
+            localStorage.setItem('forgeos.refreshToken', session.refresh_token);
+          }
+          localStorage.setItem(
+            'forgeos.user',
+            JSON.stringify({
+              id: session.user.id,
+              name: session.user.user_metadata?.full_name || session.user.user_metadata?.name || session.user.email?.split('@')[0] || 'Cloud Developer',
+              email: session.user.email,
+              role: 'Owner',
+            })
+          );
+          notifyAuthChanged();
+          navigate(ROUTES.dashboard, { replace: true });
         }
-        localStorage.setItem(
-          'forgeos.user',
-          JSON.stringify({
-            id: res.user.id,
-            name: res.user.displayName,
-            email: res.user.email,
-            role: 'Owner',
-          })
-        );
-        notifyAuthChanged();
-        navigate(ROUTES.dashboard, { replace: true });
-      })
-      .catch((err) => {
-        console.error('OAuth ticket exchange failed:', err);
-        setError('Failed to complete authentication exchange. The ticket may have expired.');
-        setLoading(false);
       });
+
+      supabase.auth.getSession().then(({ data: { session }, error: sErr }) => {
+        if (sErr) {
+          setError(sErr.message);
+          setLoading(false);
+          return;
+        }
+
+        if (session?.user) {
+          localStorage.removeItem('forgeos.loggedOut');
+          localStorage.setItem('forgeos.accessToken', session.access_token);
+          if (session.refresh_token) {
+            localStorage.setItem('forgeos.refreshToken', session.refresh_token);
+          }
+          localStorage.setItem(
+            'forgeos.user',
+            JSON.stringify({
+              id: session.user.id,
+              name: session.user.user_metadata?.full_name || session.user.user_metadata?.name || session.user.email?.split('@')[0] || 'Cloud Developer',
+              email: session.user.email,
+              role: 'Owner',
+            })
+          );
+          notifyAuthChanged();
+          navigate(ROUTES.dashboard, { replace: true });
+          return;
+        }
+      });
+
+      const timer = setTimeout(() => {
+        setError('No authentication ticket was received from the identity provider.');
+        setLoading(false);
+      }, 2000);
+
+      return () => {
+        authListener.subscription.unsubscribe();
+        clearTimeout(timer);
+      };
+    }
+
+    setError('No authentication ticket was received from the identity provider.');
+    setLoading(false);
   }, [searchParams, navigate]);
 
   return (

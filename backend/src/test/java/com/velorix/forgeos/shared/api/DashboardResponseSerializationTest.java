@@ -1,4 +1,4 @@
-package com.velorix.forgeos.shared.api;
+        package com.velorix.forgeos.shared.api;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;

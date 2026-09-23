@@ -1,8 +1,22 @@
 package com.velorix.forgeos.billing.application;
 
+import java.util.UUID;
+
 /**
- * Future entitlement and usage-limit boundary. Plan enforcement is not implemented yet.
+ * Entitlement, quota enforcement, and usage-limit boundary for workspaces.
  */
 public interface EntitlementService {
     boolean isAllowed(String featureKey);
+
+    boolean isAllowed(UUID workspaceId, String featureKey);
+
+    boolean canUseAiTokens(UUID workspaceId, int requestedTokens);
+
+    void recordAiTokensUsed(UUID workspaceId, int tokens);
+
+    boolean canUseBuildMinutes(UUID workspaceId, int requestedMinutes);
+
+    void recordBuildMinutesUsed(UUID workspaceId, int minutes);
+
+    boolean hasAvailableSeats(UUID workspaceId);
 }

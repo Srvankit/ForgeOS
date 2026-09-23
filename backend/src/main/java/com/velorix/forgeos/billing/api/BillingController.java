@@ -1,6 +1,6 @@
 package com.velorix.forgeos.billing.api;
 
-import com.velorix.forgeos.billing.application.StripeBillingService;
+import com.velorix.forgeos.billing.application.RazorpayBillingService;
 import com.velorix.forgeos.shared.api.ApiVersions;
 import com.velorix.forgeos.shared.security.AuthenticatedUser;
 import com.velorix.forgeos.workspace.application.WorkspaceAccessService;
@@ -10,8 +10,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
-import java.time.Instant;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -21,100 +19,161 @@ import java.util.UUID;
 public class BillingController {
 
     private final WorkspaceAccessService workspaceAccessService;
-    private final StripeBillingService stripeBillingService;
+    private final RazorpayBillingService razorpayBillingService;
 
     public BillingController(
             WorkspaceAccessService workspaceAccessService,
-            StripeBillingService stripeBillingService
+            RazorpayBillingService razorpayBillingService
     ) {
         this.workspaceAccessService = workspaceAccessService;
-        this.stripeBillingService = stripeBillingService;
+        this.razorpayBillingService = razorpayBillingService;
     }
 
-    public record Invoice(
-            String id,
-            String amount,
-            String status,
-            Instant date
-    ) {}
-
-    public record BillingDetails(
-            String currentPlan,
-            int seatsUsed,
-            int seatsTotal,
-            int aiTokensUsed,
-            int aiTokensLimit,
-            int buildMinutesUsed,
-            int buildMinutesLimit,
-            List<Invoice> invoiceHistory
-    ) {}
-
-    public record CheckoutSessionRequest(
+    public record CreateOrderRequest(
             UUID workspaceId,
             String tier,
-            String successUrl,
-            String cancelUrl
+            String billingCycle,
+            String currency
     ) {}
 
-    public record UpgradePlanRequest(
+    public record VerifyPaymentRequest(
             UUID workspaceId,
-            String tier
+            String tier,
+            String billingCycle,
+            String currency,
+            String razorpayOrderId,
+            String razorpayPaymentId,
+            String razorpaySignature
+    ) {}
+
+    public record CancelSubscriptionRequest(
+            UUID workspaceId
+    ) {}
+
+    public record RazorpayConfigResponse(
+            String keyId,
+            String defaultCurrency,
+            boolean isLive
     ) {}
 
     @GetMapping
-    @Operation(summary = "Get workspace subscription and usage billing metrics")
-    public BillingDetails getBillingDetails(
+    @Operation(summary = "Get workspace subscription, usage metrics, and invoice history")
+    public RazorpayBillingService.BillingDetailsDto getBillingDetails(
             @AuthenticationPrincipal AuthenticatedUser user,
             @RequestParam UUID workspaceId
     ) {
         workspaceAccessService.requireMembership(user, workspaceId);
-        return stripeBillingService.getBillingDetails(workspaceId);
+        return razorpayBillingService.getBillingDetails(workspaceId);
     }
 
-    @PostMapping("/checkout-session")
-    @Operation(summary = "Create a Stripe Checkout Session for subscription upgrade")
-    public Map<String, String> createCheckoutSession(
-            @AuthenticationPrincipal AuthenticatedUser user,
-            @RequestBody CheckoutSessionRequest req
-    ) {
-        workspaceAccessService.requireMembership(user, req.workspaceId());
-        return stripeBillingService.createCheckoutSession(
-                req.workspaceId(),
-                req.tier() != null ? req.tier() : "Pro Tier",
-                req.successUrl(),
-                req.cancelUrl()
+    @GetMapping("/config")
+    @Operation(summary = "Get public Razorpay configuration")
+    public RazorpayConfigResponse getConfig() {
+        return new RazorpayConfigResponse(
+                razorpayBillingService.getKeyId(),
+                "INR",
+                razorpayBillingService.isRazorpayConfigured()
         );
     }
 
-    @PostMapping("/customer-portal")
-    @Operation(summary = "Generate a Stripe Customer Portal link")
-    public Map<String, String> createCustomerPortal(
+    @PostMapping("/order")
+    @Operation(summary = "Create a server-side Razorpay Order for subscription checkout")
+    public RazorpayBillingService.RazorpayOrderDto createOrder(
             @AuthenticationPrincipal AuthenticatedUser user,
-            @RequestParam UUID workspaceId,
-            @RequestParam(required = false) String returnUrl
-    ) {
-        workspaceAccessService.requireMembership(user, workspaceId);
-        return stripeBillingService.createCustomerPortalSession(workspaceId, returnUrl);
-    }
-
-    @PostMapping("/upgrade")
-    @Operation(summary = "Directly update subscription tier")
-    public BillingDetails upgradePlan(
-            @AuthenticationPrincipal AuthenticatedUser user,
-            @RequestBody UpgradePlanRequest req
+            @RequestBody CreateOrderRequest req
     ) {
         workspaceAccessService.requireMembership(user, req.workspaceId());
-        stripeBillingService.upgradeSubscription(req.workspaceId(), req.tier(), null, null);
-        return stripeBillingService.getBillingDetails(req.workspaceId());
+        return razorpayBillingService.createOrder(
+                req.workspaceId(),
+                req.tier() != null ? req.tier() : "Pro Tier",
+                req.billingCycle() != null ? req.billingCycle() : "monthly",
+                req.currency() != null ? req.currency() : "INR"
+        );
+    }
+
+    @PostMapping("/verify")
+    @Operation(summary = "Verify Razorpay payment signature and activate workspace entitlement")
+    public RazorpayBillingService.BillingDetailsDto verifyPayment(
+            @AuthenticationPrincipal AuthenticatedUser user,
+            @RequestBody VerifyPaymentRequest req
+    ) {
+        workspaceAccessService.requireMembership(user, req.workspaceId());
+        return razorpayBillingService.verifyPayment(
+                req.workspaceId(),
+                req.tier() != null ? req.tier() : "Pro Tier",
+                req.billingCycle() != null ? req.billingCycle() : "monthly",
+                req.currency() != null ? req.currency() : "INR",
+                req.razorpayOrderId(),
+                req.razorpayPaymentId(),
+                req.razorpaySignature()
+        );
+    }
+
+    @PostMapping("/cancel")
+    @Operation(summary = "Cancel workspace subscription renewal")
+    public RazorpayBillingService.BillingDetailsDto cancelSubscription(
+            @AuthenticationPrincipal AuthenticatedUser user,
+            @RequestBody CancelSubscriptionRequest req
+    ) {
+        workspaceAccessService.requireMembership(user, req.workspaceId());
+        return razorpayBillingService.cancelSubscription(req.workspaceId());
     }
 
     @PostMapping("/webhook")
     @ResponseStatus(HttpStatus.OK)
-    @Operation(summary = "Ingest Stripe Webhook events")
-    public void handleStripeWebhook(
-            @RequestHeader(value = "Stripe-Signature", required = false) String signature,
+    @Operation(summary = "Ingest Razorpay Webhook events")
+    public void handleRazorpayWebhook(
+            @RequestHeader(value = "X-Razorpay-Signature", required = false) String signature,
             @RequestBody String payload
     ) {
-        stripeBillingService.handleWebhook(payload, signature);
+        razorpayBillingService.handleWebhook(payload, signature);
+    }
+
+    // Legacy compatibility endpoints
+    @PostMapping("/checkout-session")
+    @Operation(summary = "Legacy checkout session adapter")
+    public Map<String, String> legacyCheckoutSession(
+            @AuthenticationPrincipal AuthenticatedUser user,
+            @RequestBody CreateOrderRequest req
+    ) {
+        workspaceAccessService.requireMembership(user, req.workspaceId());
+        var order = razorpayBillingService.createOrder(req.workspaceId(), req.tier(), req.billingCycle(), req.currency());
+        return Map.of(
+                "sessionId", order.orderId(),
+                "orderId", order.orderId(),
+                "url", "/billing?order_id=" + order.orderId(),
+                "status", "CREATED"
+        );
+    }
+
+    @PostMapping("/customer-portal")
+    @Operation(summary = "Customer portal link")
+    public Map<String, String> legacyCustomerPortal(
+            @AuthenticationPrincipal AuthenticatedUser user,
+            @RequestParam UUID workspaceId
+    ) {
+        workspaceAccessService.requireMembership(user, workspaceId);
+        return Map.of(
+                "url", "/billing",
+                "status", "ACTIVE"
+        );
+    }
+
+    @PostMapping("/upgrade")
+    @Operation(summary = "Legacy upgrade plan adapter")
+    public RazorpayBillingService.BillingDetailsDto legacyUpgradePlan(
+            @AuthenticationPrincipal AuthenticatedUser user,
+            @RequestBody CreateOrderRequest req
+    ) {
+        workspaceAccessService.requireMembership(user, req.workspaceId());
+        return razorpayBillingService.verifyPayment(
+                req.workspaceId(),
+                req.tier(),
+                req.billingCycle(),
+                req.currency(),
+                "order_manual_" + UUID.randomUUID().toString().substring(0, 8),
+                "pay_manual_" + UUID.randomUUID().toString().substring(0, 8),
+                "manual_upgrade"
+        );
     }
 }

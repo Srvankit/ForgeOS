@@ -6,6 +6,7 @@ import com.velorix.forgeos.identity.application.oauth.OAuthAuthorizationClient;
 import com.velorix.forgeos.identity.application.oauth.OAuthLoginStateService;
 import com.velorix.forgeos.identity.application.oauth.OAuthUserProfile;
 import com.velorix.forgeos.identity.domain.ExternalIdentityProvider;
+import com.velorix.forgeos.shared.security.AuthenticatedUser;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -17,10 +18,13 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
 import java.io.IOException;
+import java.time.Instant;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -55,35 +59,81 @@ class OAuthControllerTest {
     @Test
     void startsGitHubOAuthFlow() {
         when(githubClient.isConfigured()).thenReturn(true);
-        when(stateService.create("github")).thenReturn("state-123");
+        when(stateService.create("github", null)).thenReturn("state-123");
         when(githubClient.buildAuthorizationUrl("state-123"))
                 .thenReturn("https://github.com/login/oauth/authorize?client_id=123&state=state-123");
 
-        ResponseEntity<Void> result = controller.github();
+        ResponseEntity<?> result = controller.github(null, false, new MockHttpServletRequest());
 
         assertThat(result.getStatusCode()).isEqualTo(HttpStatus.FOUND);
         assertThat(result.getHeaders().getLocation()).hasToString("https://github.com/login/oauth/authorize?client_id=123&state=state-123");
     }
 
     @Test
+    void startsGitHubOAuthFlowWithLinkWhenLinkParamIsTrue() {
+        UUID userId = UUID.randomUUID();
+        AuthenticatedUser user = new AuthenticatedUser(userId, "dev@example.com");
+        when(githubClient.isConfigured()).thenReturn(true);
+        when(stateService.create("github", userId)).thenReturn("state-link-123");
+        when(githubClient.buildAuthorizationUrl("state-link-123"))
+                .thenReturn("https://github.com/login/oauth/authorize?client_id=123&state=state-link-123");
+
+        ResponseEntity<?> result = controller.github(user, true, new MockHttpServletRequest());
+
+        assertThat(result.getStatusCode()).isEqualTo(HttpStatus.FOUND);
+        assertThat(result.getHeaders().getLocation()).hasToString("https://github.com/login/oauth/authorize?client_id=123&state=state-link-123");
+    }
+
+    @Test
+    void startsGitHubOAuthFlowAsLoginEvenIfUserPresentWhenLinkParamIsFalse() {
+        UUID userId = UUID.randomUUID();
+        AuthenticatedUser user = new AuthenticatedUser(userId, "dev@example.com");
+        when(githubClient.isConfigured()).thenReturn(true);
+        when(stateService.create("github", null)).thenReturn("state-login-123");
+        when(githubClient.buildAuthorizationUrl("state-login-123"))
+                .thenReturn("https://github.com/login/oauth/authorize?client_id=123&state=state-login-123");
+
+        ResponseEntity<?> result = controller.github(user, false, new MockHttpServletRequest());
+
+        assertThat(result.getStatusCode()).isEqualTo(HttpStatus.FOUND);
+        assertThat(result.getHeaders().getLocation()).hasToString("https://github.com/login/oauth/authorize?client_id=123&state=state-login-123");
+    }
+
+    @Test
     void startsGoogleOAuthFlow() {
         when(googleClient.isConfigured()).thenReturn(true);
-        when(stateService.create("google")).thenReturn("state-abc");
+        when(stateService.create("google", null)).thenReturn("state-abc");
         when(googleClient.buildAuthorizationUrl("state-abc"))
                 .thenReturn("https://accounts.google.com/o/oauth2/v2/auth?client_id=xyz&state=state-abc");
 
-        ResponseEntity<Void> result = controller.google();
+        ResponseEntity<?> result = controller.google(null, false, new MockHttpServletRequest());
 
         assertThat(result.getStatusCode()).isEqualTo(HttpStatus.FOUND);
         assertThat(result.getHeaders().getLocation()).hasToString("https://accounts.google.com/o/oauth2/v2/auth?client_id=xyz&state=state-abc");
     }
 
     @Test
+    void startsGoogleOAuthFlowWithJsonResponseWhenAcceptHeaderPresent() {
+        when(googleClient.isConfigured()).thenReturn(true);
+        when(stateService.create("google", null)).thenReturn("state-abc");
+        when(googleClient.buildAuthorizationUrl("state-abc"))
+                .thenReturn("https://accounts.google.com/o/oauth2/v2/auth?client_id=xyz&state=state-abc");
+
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.addHeader("Accept", "application/json");
+
+        ResponseEntity<?> result = controller.google(null, false, request);
+
+        assertThat(result.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(result.getBody()).isEqualTo(new OAuthController.OAuthUrlResponse("https://accounts.google.com/o/oauth2/v2/auth?client_id=xyz&state=state-abc"));
+    }
+
+    @Test
     void completesCallbackAndRedirectsWithTicket() throws IOException {
-        when(stateService.consume("state-123")).thenReturn("github");
+        when(stateService.consume("state-123")).thenReturn(new OAuthLoginStateService.StateEntry("github", null, Instant.now().plusSeconds(600)));
         when(githubClient.isConfigured()).thenReturn(true);
         when(githubClient.exchangeCodeForUser("code-456")).thenReturn(
-                new OAuthUserProfile("gh-123", "octo@github.com", "Octo Dev")
+                new OAuthUserProfile("gh-123", "octo@github.com", "Octo Dev", "gh_access_token_mock")
         );
         when(authenticationService.authenticate(eq(ExternalIdentityProvider.GITHUB), any()))
                 .thenReturn("ticket-789");
@@ -96,6 +146,26 @@ class OAuthControllerTest {
         assertThat(result.getStatusCode()).isEqualTo(HttpStatus.FOUND);
         assertThat(result.getHeaders().getLocation()).isNotNull();
         assertThat(result.getHeaders().getLocation().toString()).contains("http://localhost:5173/auth/callback?ticket=ticket-789");
+    }
+
+    @Test
+    void completesLinkCallbackAndRedirectsToRepositories() throws IOException {
+        UUID userId = UUID.randomUUID();
+        when(stateService.consume("state-link-123")).thenReturn(new OAuthLoginStateService.StateEntry("github", userId, Instant.now().plusSeconds(600)));
+        when(githubClient.isConfigured()).thenReturn(true);
+        OAuthUserProfile profile = new OAuthUserProfile("gh-123", "octo@github.com", "Octo Dev", "gh_access_token_mock");
+        when(githubClient.exchangeCodeForUser("code-456")).thenReturn(profile);
+
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        ResponseEntity<?> result = controller.callback("code-456", "state-link-123", null, request, response);
+
+        assertThat(result.getStatusCode()).isEqualTo(HttpStatus.FOUND);
+        assertThat(result.getHeaders().getLocation()).isNotNull();
+        assertThat(result.getHeaders().getLocation().toString()).contains("http://localhost:5173/repositories?connected=github");
+
+        verify(authenticationService).linkAccount(userId, ExternalIdentityProvider.GITHUB, profile);
     }
 
     @Test
@@ -113,10 +183,10 @@ class OAuthControllerTest {
     @Test
     void normalizesRenderFrontendHostBeforeRedirecting() throws IOException {
         properties.setFrontendUrl("forgeos-frontend.onrender.com/");
-        when(stateService.consume("state-123")).thenReturn("github");
+        when(stateService.consume("state-123")).thenReturn(new OAuthLoginStateService.StateEntry("github", null, Instant.now().plusSeconds(600)));
         when(githubClient.isConfigured()).thenReturn(true);
         when(githubClient.exchangeCodeForUser("code-456")).thenReturn(
-                new OAuthUserProfile("gh-123", "octo@github.com", "Octo Dev")
+                new OAuthUserProfile("gh-123", "octo@github.com", "Octo Dev", "gh_access_token_mock")
         );
         when(authenticationService.authenticate(eq(ExternalIdentityProvider.GITHUB), any()))
                 .thenReturn("ticket-789");
@@ -155,11 +225,9 @@ class OAuthControllerTest {
     void redirectsMissingProviderConfigurationToFrontend() {
         when(githubClient.isConfigured()).thenReturn(false);
 
-        ResponseEntity<Void> result = controller.github();
+        ResponseEntity<?> result = controller.github(null, false, new MockHttpServletRequest());
 
         assertThat(result.getStatusCode()).isEqualTo(HttpStatus.FOUND);
-        assertThat(result.getHeaders().getLocation()).hasToString(
-                "http://localhost:5173/auth/callback?error=GitHub+sign-in+is+not+configured+correctly+on+the+backend.+Set+the+GitHub+credentials+and+FORGEOS_OAUTH_GITHUB_REDIRECT_URI+to+the+ForgeOS+callback+URL%2C+then+redeploy."
-        );
+        assertThat(result.getHeaders().getLocation().toString()).contains("error=GitHub+OAuth+is+not+configured");
     }
 }

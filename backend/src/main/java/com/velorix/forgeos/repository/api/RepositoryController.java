@@ -86,6 +86,13 @@ public class RepositoryController {
     ) {}
 
     public record ConnectGitHubRepositoryRequest(UUID workspaceId, UUID projectId, String repositoryId) {}
+    public record GitHubStatusResponse(boolean connected) {}
+
+    @GetMapping("/github/status")
+    @Operation(summary = "Check if GitHub identity is connected for the authenticated user")
+    public GitHubStatusResponse getGitHubStatus(@AuthenticationPrincipal AuthenticatedUser user) {
+        return new GitHubStatusResponse(githubRepositoryService.isConnected(user));
+    }
 
     @GetMapping("/github")
     @Operation(summary = "List repositories available through the connected GitHub identity")

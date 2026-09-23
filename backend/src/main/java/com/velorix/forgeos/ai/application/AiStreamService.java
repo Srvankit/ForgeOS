@@ -92,11 +92,14 @@ public class AiStreamService {
                 }
 
                 // 6. Send final completion event
-                sendEvent(emitter, "done", Map.of(
-                        "model", response.model(),
-                        "tokensUsed", response.tokensUsed(),
-                        "timestamp", response.timestamp().toString()
-                ));
+                Map<String, Object> donePayload = new java.util.HashMap<>();
+                donePayload.put("model", response.model());
+                donePayload.put("tokensUsed", response.tokensUsed());
+                donePayload.put("timestamp", response.timestamp().toString());
+                if (response.conversationId() != null) {
+                    donePayload.put("conversationId", response.conversationId().toString());
+                }
+                sendEvent(emitter, "done", donePayload);
 
                 emitter.complete();
 
