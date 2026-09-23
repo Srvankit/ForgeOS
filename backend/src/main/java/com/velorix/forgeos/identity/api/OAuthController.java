@@ -59,7 +59,7 @@ public class OAuthController {
     @Operation(summary = "Start Google OAuth")
     public ResponseEntity<Void> google() {
         if (!googleClient.isConfigured()) {
-            return errorRedirect("Google sign-in is not configured on the backend. Set FORGEOS_OAUTH_GOOGLE_CLIENT_ID and FORGEOS_OAUTH_GOOGLE_CLIENT_SECRET on the Render backend service, then redeploy.");
+            return errorRedirect("Google sign-in is not configured correctly on the backend. Set the Google credentials and FORGEOS_OAUTH_GOOGLE_REDIRECT_URI to the ForgeOS callback URL, then redeploy.");
         }
 
         String state = stateService.create("google");
@@ -74,7 +74,7 @@ public class OAuthController {
     @Operation(summary = "Start GitHub OAuth")
     public ResponseEntity<Void> github() {
         if (!githubClient.isConfigured()) {
-            return errorRedirect("GitHub sign-in is not configured on the backend. Set FORGEOS_OAUTH_GITHUB_CLIENT_ID and FORGEOS_OAUTH_GITHUB_CLIENT_SECRET on the Render backend service, then redeploy.");
+            return errorRedirect("GitHub sign-in is not configured correctly on the backend. Set the GitHub credentials and FORGEOS_OAUTH_GITHUB_REDIRECT_URI to the ForgeOS callback URL, then redeploy.");
         }
 
         String state = stateService.create("github");

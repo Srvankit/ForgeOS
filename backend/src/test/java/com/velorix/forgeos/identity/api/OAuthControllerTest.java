@@ -159,7 +159,7 @@ class OAuthControllerTest {
 
         assertThat(result.getStatusCode()).isEqualTo(HttpStatus.FOUND);
         assertThat(result.getHeaders().getLocation()).hasToString(
-                "http://localhost:5173/auth/callback?error=GitHub+sign-in+is+not+configured+on+the+backend.+Set+FORGEOS_OAUTH_GITHUB_CLIENT_ID+and+FORGEOS_OAUTH_GITHUB_CLIENT_SECRET+on+the+Render+backend+service%2C+then+redeploy."
+                "http://localhost:5173/auth/callback?error=GitHub+sign-in+is+not+configured+correctly+on+the+backend.+Set+the+GitHub+credentials+and+FORGEOS_OAUTH_GITHUB_REDIRECT_URI+to+the+ForgeOS+callback+URL%2C+then+redeploy."
         );
     }
 }

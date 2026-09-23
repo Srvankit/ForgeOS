@@ -51,7 +51,9 @@ public class GoogleOAuthAuthorizationClient implements OAuthAuthorizationClient,
 
     @Override
     public boolean isConfigured() {
-        return properties.getOauth().getGoogle().isConfigured();
+        ForgeOsProperties.Provider provider = properties.getOauth().getGoogle();
+        return provider.isConfigured()
+                && provider.getRedirectUri().endsWith("/api/v1/auth/oauth/google/callback");
     }
 
     @Override
